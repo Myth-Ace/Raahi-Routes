@@ -1,0 +1,59 @@
+name: Deploy Raahi Routes from source ZIP
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Raahi-Routes-Complete-Source-Code.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract source and remove public source-download feature
+        run: |
+          set -eu
+          unzip -q Raahi-Routes-Complete-Source-Code.zip -d website
+          cd website/Raahi-Routes
+          sed -i '/^import ProjectResources from /d; /<Route path="\/project-resources"/d' src/App.jsx
+          rm -f src/pages/ProjectResources.jsx
+          rm -rf public/downloads
+          test -f package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: website/Raahi-Routes/yarn.lock
+      - name: Install dependencies
+        working-directory: website/Raahi-Routes
+        run: yarn install --frozen-lockfile
+      - name: Build website
+        working-directory: website/Raahi-Routes
+        run: yarn build
+        env:
+          VITE_BASE_PATH: /Raahi-Routes/
+          VITE_SF_RETURN_URL: https://myth-ace.github.io/Raahi-Routes/#/thank-you
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/Raahi-Routes/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
