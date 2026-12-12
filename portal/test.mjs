@@ -3,7 +3,8 @@ import worker,{handle,identify} from './worker.mjs'
 const id='a00000000000001',key=crypto.randomUUID(),env={DATE_FIELD:'Departure_Date__c',SEATS_FIELD:'Available_Seats__c'}
 const email='test@example.org', writes=[]
 const db={query:async q=>{
- if(q.includes('FROM Departure__c')) return [{Id:id,Available_Seats__c:3,Travel_Package__r:{Name:'Manali'}}]
+ if(q.includes('FROM Contact'))return [{Id:id,Email:email}]
+ if(q.includes('FROM Departure__c')) return [{Id:id,Available_Seats__c:3,Travel_Package__r:{Name:'Manali',Base_Price__c:9500,CurrencyIsoCode:'INR'}}]
  if(q.includes('FROM RecordType'))return [{Id:q.match(/DeveloperName='(.*?)'/)[1]}]
  if(q.includes('FROM Case'))return []
  assert(q.includes("Portal_Owner__c = '"))
@@ -12,7 +13,7 @@ const db={query:async q=>{
 const run=(p,data,user=email)=>handle('/api/'+p,{id,key,...data}, {email:user,ownerKey:(user===email?'a':'b').repeat(64)},env,db)
 assert.equal((await worker.fetch(new Request('https://example.org/api/me'),{},{})).status,403)
 assert.equal((await worker.fetch(new Request('https://example.org/api/book',{method:'POST'}),{ACCESS_AUD:'a'},{access:{aud:'a',getIdentity:async()=>({email})}})).status,403)
-await run('book',{count:2,email:'fake@test.com'})
+await run('book',{count:2,email:'fake@test.com',Price_Per_Person__c:1,Contact__c:'fake'})
 assert.equal(writes[0][1].Portal_Email__c,email)
 assert.equal(writes[0][1].Status__c,'Pending')
 await assert.rejects(run('book',{count:4}),e=>e===422)
@@ -104,3 +105,25 @@ try{
   assert.equal(reads,4)
 }finally{globalThis.fetch=original}
 console.log('Multiple errors, schema checks, routing and redaction passed')
+
+assert.equal(writes[0][1].Price_Per_Person__c,9500)
+assert.equal(writes[0][1].Contact__c,id)
+const submit=(contacts,price=9500)=>handle('/api/book',{id,key,count:1,fullName:'Demo Traveller'},{email,ownerKey:'b'.repeat(64)},env,{
+ query:async q=>q.includes('FROM Contact')?contacts:[{Id:id,Available_Seats__c:3,Travel_Package__r:{Base_Price__c:price,CurrencyIsoCode:'INR'}}],
+ createPair:async(c,b)=>{assert.equal(c.Email,email);assert.equal(b.Price_Per_Person__c,9500)}
+})
+assert.equal((await submit([])).ok,true)
+await assert.rejects(submit([],0),e=>e.status===503)
+await assert.rejects(submit([{},{}]),e=>e.status===503)
+try{
+ globalThis.fetch=async(url,init)=>{
+ if(url.endsWith('/token'))return Response.json({access_token:'mock'})
+ const data=JSON.parse(init.body)
+ assert(data.allOrNone)
+ assert.equal(data.compositeRequest[1].body.Contact__c,'@{customer.id}')
+ return Response.json({compositeResponse:[1,2].map(()=>({httpStatusCode:201,body:{success:true}}))})
+ }
+ const api=await salesforce({SF_HOST:'pair.my.salesforce.com',SF_CLIENT_ID:'test',SF_CLIENT_SECRET:'test'})
+ assert((await api.createPair({},{})).success)
+}finally{globalThis.fetch=original}
+console.log('Contact, composite request, duplicate and price tests passed')

@@ -54,14 +54,25 @@ export async function salesforce(env) {
     }).catch(()=>unavailable('API_CONNECTION'))
     if(result.status>=300 && result.status<400) unavailable('API_REDIRECT')
     if(result.status===401) cached=null
-    if(!result.ok){
-      const errors=await result.json().catch(()=>[])
+    let failed,composite
+    if(result.ok && path==='composite'){
+      composite=await result.json().catch(()=>null)
+      const rows=composite?.compositeResponse
+      if(!Array.isArray(rows)||rows.length!==2)unavailable('COMPOSITE_RESPONSE')
+      failed=rows.find(r=>r.httpStatusCode>=400 && r.body?.[0]?.errorCode!=='PROCESSING_HALTED')
+      if(!failed && rows.every(r=>r.httpStatusCode===201 && r.body?.success))return rows[1].body
+      if(!failed)unavailable('COMPOSITE_RESULT')
+      body=body.compositeRequest.find(r=>r.referenceId===failed.referenceId)?.body
+      path=failed.referenceId==='customer'?'sobjects/Contact':'sobjects/Booking__c'
+    }
+    if(!result.ok || failed){
+      const errors=failed?failed.body:await result.json().catch(()=>[])
       const problem=Array.isArray(errors)?errors[0]:errors
       const code=problem?.errorCode
-      if(body && result.status===400 && code!=='DUPLICATE_VALUE'){
+      if(body && (failed || result.status===400) && code!=='DUPLICATE_VALUE'){
         const problems=Array.isArray(errors)?errors:[errors]
         const issues=new Set()
-        const object=path==='sobjects/Case'?'Case':'Booking__c'
+        const object=path.slice('sobjects/'.length)
         const known=[...Object.keys(body),'Contact__c','Opportunity__c','Price_Per_Person__c','Travel_Type__c','Registration_ID__c','Travel_Package__c','CurrencyIsoCode']
         for(const p of problems){
           const name=/^[A-Z][A-Z0-9_]{1,75}$/.test(p?.errorCode||'')?p.errorCode:'HTTP_400'
@@ -108,14 +119,18 @@ export async function salesforce(env) {
     }
     return result.json().catch(()=>unavailable('API_FORMAT'))
   }
-  return {query: async q=>(await call('query?q='+encodeURIComponent(q))).records,create:(type,data)=>call('sobjects/'+type,data)}
+  return {query: async q=>(await call('query?q='+encodeURIComponent(q))).records,create:(type,data)=>call('sobjects/'+type,data),
+    createPair:(customer,booking)=>call('composite',{allOrNone:true,compositeRequest:[
+      {method:'POST',url:'/services/data/v64.0/sobjects/Contact',referenceId:'customer',body:customer},
+      {method:'POST',url:'/services/data/v64.0/sobjects/Booking__c',referenceId:'booking',body:{...booking,Contact__c:'@{customer.id}'}}
+    ]})}
 }
-export async function handle(path,data,{email,ownerKey},env,{query,create}){
+export async function handle(path,data,{email,ownerKey},env,{query,create,createPair}){
   const date=env.DATE_FIELD?.trim()||'Start_Date__c',seats=env.SEATS_FIELD?.trim()||'Available_Seats__c'
   if(![date,seats].every(k=>/^[A-Za-z][A-Za-z0-9_]*__c$/.test(k)))unavailable('FIELD_CONFIG')
   check(/^[a-f0-9]{64}$/.test(ownerKey),403)
   const owner="Portal_Owner__c = '"+ownerKey+"'"
-  const departures='SELECT Id,Travel_Package__r.Name,'+date+','+seats+' FROM Departure__c WHERE Portal_Open__c = TRUE AND Travel_Package__c != NULL AND '+date+' >= TODAY AND '+seats+' > 0'
+  const departures='SELECT Id,Travel_Package__r.Name,Travel_Package__r.Base_Price__c,Travel_Package__r.CurrencyIsoCode,'+date+','+seats+' FROM Departure__c WHERE Portal_Open__c = TRUE AND Travel_Package__c != NULL AND '+date+' >= TODAY AND '+seats+' > 0'
   if(path==='/api/me'){
     const warnings=[]
     const results=await Promise.allSettled([
@@ -132,7 +147,7 @@ export async function handle(path,data,{email,ownerKey},env,{query,create}){
     }))
     if(ds.some(d=>!d.Travel_Package__r?.Name))warnings.push('PACKAGE_ACCESS')
     return {email,warnings,options:Object.values(categories).flat(),
-      departures:ds.filter(d=>d.Travel_Package__r?.Name).map(d=>({id:d.Id,title:d.Travel_Package__r.Name,date:d[date],seats:d[seats]})),
+      departures:ds.filter(d=>d.Travel_Package__r?.Name).map(d=>({id:d.Id,title:d.Travel_Package__r.Name,price:d.Travel_Package__r.Base_Price__c,currency:d.Travel_Package__r.CurrencyIsoCode,date:d[date],seats:d[seats]})),
       bookings:bs.map(b=>({id:b.Id,ref:b.Name,status:b.Status__c,count:b.Number_of_Travellers__c,
         title:b.Departure__r?.Travel_Package__r?.Name||'Trip',date:b.Departure__r?.[date],
         cases:cs.filter(c=>c.Booking__c===b.Id).map(c=>({ref:c.CaseNumber,status:c.Status,issue:c.Issue_Category__c}))}))}
@@ -142,8 +157,20 @@ export async function handle(path,data,{email,ownerKey},env,{query,create}){
     check(Number.isInteger(data.count) && data.count>0)
     const [d]=await query(departures+" AND Id = '"+data.id+"' LIMIT 1")
     check(d && data.count<=d[seats],422)
-    await create('Booking__c',{Departure__c:d.Id,Number_of_Travellers__c:data.count,Status__c:'Pending',
-      Portal_Owner__c:ownerKey,Portal_Email__c:email,Portal_Request__c:data.key})
+    const price=d.Travel_Package__r?.Base_Price__c,currency=d.Travel_Package__r?.CurrencyIsoCode
+    if(!Number.isSafeInteger(price)||price<=0||!/^[A-Z]{3}$/.test(currency||''))unavailable('PACKAGE_PRICE')
+    check(typeof email==='string' && !/[\x00-\x1f\x7f]/.test(email),403)
+    const escaped=email.replace(/\\/g,'\\\\').replace(/'/g,"\\'")
+    const contacts=await query("SELECT Id,Email FROM Contact WHERE Email = '"+escaped+"' LIMIT 2")
+    if(contacts.length>1 || (contacts.length && (!validId(contacts[0].Id)||contacts[0].Email?.toLowerCase()!==email.toLowerCase())))unavailable('CONTACT_REVIEW')
+    const booking={Price_Per_Person__c:price,CurrencyIsoCode:currency,Departure__c:d.Id,Number_of_Travellers__c:data.count,Status__c:'Pending',
+      Portal_Owner__c:ownerKey,Portal_Email__c:email,Portal_Request__c:data.key}
+    if(contacts.length)await create('Booking__c',{...booking,Contact__c:contacts[0].Id})
+    else{
+      const name=typeof data.fullName==='string'?data.fullName.trim():''
+      if(!name||name.length>80||/[\r\n]/.test(name))throw reply({issues:['Enter your full name (up to 80 characters).']},400)
+      await createPair({LastName:name,Email:email},booking)
+    }
     return {ok:true}
   }
   check(path==='/api/support')

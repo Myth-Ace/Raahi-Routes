@@ -37,10 +37,10 @@ function render(book=false){
       '<form><h2>Request a booking</h2><p>We’ll confirm availability and the final fare before payment. A pending request does not reserve seats.</p>'+
       (trip&&!list.length?'<p>No open dates for this package. Other trips are listed below.</p>':'')+
       '<label>Trip and departure<select required name="id"><option value="">Choose a departure</option>'+
-      available.map(d=>'<option value="'+escape(d.id)+'">'+escape(d.title)+' · '+date(d.date)+' · '+d.seats+' seats left</option>').join('')+
-      '</select></label><label>Travellers<input name="count" type="number" min="1" required value="1"></label><button>Request booking</button></form>'
+      available.map(d=>'<option '+(d.price>=1?'':'disabled ')+'value="'+escape(d.id)+'">'+escape(d.title)+' · '+date(d.date)+' · '+d.seats+' seats left · '+(d.price>=1?escape(d.currency)+' '+Number(d.price).toLocaleString('en-IN')+' per person':'Price unavailable')+'</option>').join('')+
+      '</select></label><label>Full name<input name="fullName" autocomplete="name" required maxlength="80"></label><label>Travellers<input name="count" type="number" min="1" required value="1"></label><button>Request booking</button></form>'
     const select=content.querySelector('select')
-    if(select) select.onchange=()=>{content.querySelector('input').max=available.find(d=>d.id===select.value)?.seats||''}
+    if(select) select.onchange=()=>{content.querySelector('[name=count]').max=available.find(d=>d.id===select.value)?.seats||''}
     return
   }
   content.innerHTML=bookings.map(b=>'<article><div class="row"><span>Booking '+escape(b.ref)+'</span><b>'+escape(b.status)+'</b></div><h2>'+escape(b.title)+'</h2>'+date(b.date)+' · '+b.count+' traveller'+(b.count===1?'':'s')+
