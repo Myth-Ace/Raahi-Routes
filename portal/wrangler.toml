@@ -9,5 +9,5 @@ directory = "./public"
 binding = "ASSETS"
 run_worker_first = true
 [vars]
-DATE_FIELD = "Departure_Date__c"
+DATE_FIELD = "Start_Date__c"
 SEATS_FIELD = "Available_Seats__c"
