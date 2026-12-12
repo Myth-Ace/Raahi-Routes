@@ -49,13 +49,24 @@ export async function salesforce(env) {
     if(!token)unavailable("SESSION")
     const result=await globalThis.fetch(host+'/services/data/v64.0/'+path,{
       method:body?'POST':'GET',redirect:'manual',
-      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Sforce-Auto-Assign':'TRUE'},
+      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',...(path==='sobjects/Case'?{'Sforce-Auto-Assign':'TRUE'}:{})},
       body:body?JSON.stringify(body):undefined
     }).catch(()=>unavailable('API_CONNECTION'))
     if(result.status>=300 && result.status<400) unavailable('API_REDIRECT')
     if(result.status===401) cached=null
     if(!result.ok){
-      const code=(await result.json().catch(()=>[]))?.[0]?.errorCode
+      const errors=await result.json().catch(()=>[])
+      const problem=Array.isArray(errors)?errors[0]:errors
+      const code=problem?.errorCode
+      if(body && /^[A-Z][A-Z0-9_]{1,75}$/.test(code||'') && code!=='DUPLICATE_VALUE'){
+        const known=[...Object.keys(body),'Contact__c','Opportunity__c','Price_Per_Person__c','Travel_Type__c','Registration_ID__c','Travel_Package__c','CurrencyIsoCode']
+        const fields=known.filter(k=>Array.isArray(problem.fields)&&problem.fields.includes(k))
+        if(!fields.length && ['INVALID_FIELD_FOR_INSERT_UPDATE','REQUIRED_FIELD_MISSING'].includes(code)){
+          const words=String(problem.message||'').split(/[^a-zA-Z0-9_]+/)
+          fields.push(...known.filter(k=>words.includes(k)))
+        }
+        unavailable([path==='sobjects/Case'?'CASE':'BOOK',code,...fields].join('_'))
+      }
       console.warn('Salesforce request failed',result.status,code)
       if(code==='DUPLICATE_VALUE')throw 409
       if(['INVALID_FIELD','INVALID_TYPE','INSUFFICIENT_ACCESS_OR_READONLY','INVALID_SESSION_ID','API_DISABLED_FOR_ORG','REQUEST_LIMIT_EXCEEDED','MALFORMED_QUERY','REQUIRED_FIELD_MISSING','CANNOT_EXECUTE_FLOW_TRIGGER'].includes(code)) unavailable(code)
