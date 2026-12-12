@@ -165,11 +165,31 @@ export async function handle(path,data,{email,ownerKey},env,{query,create,create
     if(contacts.length>1 || (contacts.length && (!validId(contacts[0].Id)||contacts[0].Email?.toLowerCase()!==email.toLowerCase())))unavailable('CONTACT_REVIEW')
     const booking={Price_Per_Person__c:price,CurrencyIsoCode:currency,Departure__c:d.Id,Number_of_Travellers__c:data.count,Status__c:'Pending',
       Portal_Owner__c:ownerKey,Portal_Email__c:email,Portal_Request__c:data.key}
-    if(contacts.length)await create('Booking__c',{...booking,Contact__c:contacts[0].Id})
-    else{
-      const name=typeof data.fullName==='string'?data.fullName.trim():''
-      if(!name||name.length>80||/[\r\n]/.test(name))throw reply({issues:['Enter your full name (up to 80 characters).']},400)
-      await createPair({LastName:name,Email:email},booking)
+    try{
+      if(contacts.length)await create('Booking__c',{...booking,Contact__c:contacts[0].Id})
+      else{
+        const name=typeof data.fullName==='string'?data.fullName.trim():''
+        if(!name||name.length>80||/[\r\n]/.test(name))throw reply({issues:['Enter your full name (up to 80 characters).']},400)
+        await createPair({LastName:name,Email:email},booking)
+      }
+    }catch(error){
+      // A failed response alone cannot establish whether the write committed.
+      // Never repeat the insert or rely on email alone for ownership.
+      let saved
+      try{
+        saved=await query("SELECT Id,Departure__c,Number_of_Travellers__c FROM Booking__c WHERE "+owner+
+          " AND Portal_Request__c = '"+data.key+"' LIMIT 2")
+      }catch{unavailable('BOOKING_RESULT_UNKNOWN')}
+      if(!Array.isArray(saved))unavailable('BOOKING_RESULT_UNKNOWN')
+      if(saved.length){
+        if(saved.length!==1 || saved[0].Departure__c!==d.Id || saved[0].Number_of_Travellers__c!==data.count)throw 409
+        return {ok:true,recovered:true}
+      }
+      if(error instanceof Response && error.status===400){
+        const details=await error.clone().json().catch(()=>null)
+        if(details?.issues)throw reply({...details,issues:['No matching booking visible for this request.',...details.issues]},400)
+      }
+      throw error
     }
     return {ok:true}
   }

@@ -127,3 +127,21 @@ try{
  assert((await api.createPair({},{})).success)
 }finally{globalThis.fetch=original}
 console.log('Contact, composite request, duplicate and price tests passed')
+
+for(const outcome of ['committed','missing','different','unreadable']){
+ let attempts=0
+ const request=handle('/api/book',{id,key,count:2},{email,ownerKey:'a'.repeat(64)},env,{
+  query:async q=>{
+   if(!q.includes('FROM Booking__c'))return db.query(q)
+   assert(q.includes("Portal_Owner__c = '"+'a'.repeat(64)+"'"))
+   assert(q.includes("Portal_Request__c = '"+key+"'"))
+   if(outcome==='unreadable')throw Error()
+   return outcome==='missing'?[]:[{Departure__c:id,Number_of_Travellers__c:outcome==='different'?1:2}]
+  },
+  create:async()=>{attempts++;throw Response.json({issues:['validation']},{status:400})}
+ })
+ if(outcome==='committed')assert.equal((await request).recovered,true)
+ else await assert.rejects(request,e=>outcome==='different'?e===409:e.status===(outcome==='missing'?400:503))
+ assert.equal(attempts,1)
+}
+console.log('Booking reconciliation checks passed')
