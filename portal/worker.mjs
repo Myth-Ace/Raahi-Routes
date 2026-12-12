@@ -4,8 +4,9 @@ export async function identify(req,request=(...args)=>globalThis.fetch(...args))
   check(token && token.length<10000,403)
   let res
   try { res=await request('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+config.apiKey,{
-    method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token})
+    method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token})
   }) } catch { unavailable('IDENTITY_CONNECTION') }
+  if(res.status>=300 && res.status<400) unavailable('IDENTITY_REDIRECT')
   if(res.status===429 || res.status>=500) unavailable('IDENTITY_UPSTREAM')
   check(res.ok,403)
   let user
@@ -32,9 +33,10 @@ export async function salesforce(env) {
   const id=env.SF_CLIENT_ID?.trim(),secret=env.SF_CLIENT_SECRET?.trim()
   if(!id || !secret) unavailable('CONFIG_OAUTH')
   if (!cached || cached.host!==host || cached.until<Date.now()) {
-    const res=await globalThis.fetch(host+'/services/oauth2/token',{method:'POST',redirect:'error',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({
+    const res=await globalThis.fetch(host+'/services/oauth2/token',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({
       grant_type:'client_credentials',client_id:id,client_secret:secret
     }).toString()}).catch(()=>unavailable('HOST_CONNECTION'))
+    if(res.status>=300 && res.status<400) unavailable('HOST_REDIRECT')
     const result=await res.json().catch(()=>({}))
     if(!res.ok || !result.access_token){
       const reason=new Map([['invalid_client','CLIENT'],['invalid_client_id','CLIENT'],['invalid_grant','GRANT'],['unsupported_grant_type','FLOW']])
@@ -46,10 +48,11 @@ export async function salesforce(env) {
     const token=cached?.token
     if(!token)unavailable("SESSION")
     const result=await globalThis.fetch(host+'/services/data/v64.0/'+path,{
-      method:body?'POST':'GET',redirect:'error',
+      method:body?'POST':'GET',redirect:'manual',
       headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Sforce-Auto-Assign':'TRUE'},
       body:body?JSON.stringify(body):undefined
     }).catch(()=>unavailable('API_CONNECTION'))
+    if(result.status>=300 && result.status<400) unavailable('API_REDIRECT')
     if(result.status===401) cached=null
     if(!result.ok){
       const code=(await result.json().catch(()=>[]))?.[0]?.errorCode
