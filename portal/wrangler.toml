@@ -1,0 +1,11 @@
+name = "raahi-travellers"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+preview_urls = false
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+[vars]
+DATE_FIELD = "Departure_Date__c"
+SEATS_FIELD = "Available_Seats__c"
