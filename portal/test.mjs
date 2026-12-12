@@ -34,3 +34,26 @@ const a=await identify(tokenReq,mock(true,'1')),b=await identify(tokenReq,mock(t
 assert.notEqual(a.ownerKey,b.ownerKey)
 assert.equal(writes[0][1].Portal_Owner__c,'a'.repeat(64))
 console.log('Portal checks passed')
+
+const {salesforce}=await import('./worker.mjs')
+const original=globalThis.fetch
+try{
+  const env={SF_HOST:' sample.my.salesforce.com/ ',SF_CLIENT_ID:'test',SF_CLIENT_SECRET:'dummy'}
+  const failure=async (settings,reason)=>{
+    let response
+    try{await salesforce(settings)}catch(e){response=e}
+    assert.equal(response.status,503)
+    assert.deepEqual(await response.json(),{error:true,reason})
+  }
+  await failure({},'CONFIG_HOST')
+  await failure({...env,SF_HOST:'https://other.example.org'},'HOST_FORMAT')
+  await failure({...env,SF_CLIENT_ID:''},'CONFIG_OAUTH')
+  globalThis.fetch=async()=>Response.json({error:'invalid_grant',error_description:'sensitive'},{status:400})
+  await failure(env,'GRANT')
+  globalThis.fetch=async url=>{
+    assert.equal(url,'https://sample.my.salesforce.com/services/oauth2/token')
+    return Response.json({access_token:'mock'})
+  }
+  await salesforce(env)
+}finally{globalThis.fetch=original}
+console.log('Connection checks passed')

@@ -11,7 +11,11 @@ async function api(route,body){
   const token=await auth.currentUser.getIdToken()
   const res=await fetch('/api/'+route,{headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},cache:'no-store',...(body?{method:'POST',body:JSON.stringify(body)}:{})})
   if(!res.ok || !res.headers.get('content-type')?.includes('application/json')){
-    throw Error(({409:'Already submitted. Refresh to see the latest status.',422:'Those seats are no longer available. Refresh to see departures.',503:'Signed in. The booking service is currently unavailable.',403:'Please verify your email and sign in again.'})[res.status]||'Unable to verify the result. Refresh your bookings before trying again.')
+    if(res.status===503){
+      const {reason}=await res.json().catch(()=>({}))
+      throw Error('Signed in. Booking service unavailable. Support code: '+(reason||'SERVICE'))
+    }
+    throw Error(({409:'Already submitted. Refresh to see the latest status.',422:'Those seats are no longer available. Refresh to see departures.',403:'Please verify your email and sign in again.'})[res.status]||'Unable to verify the result. Refresh your bookings before trying again.')
   }
   return res.json()
 }

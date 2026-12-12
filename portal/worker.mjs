@@ -20,15 +20,24 @@ const check = (ok,status=400) => { if (!ok) throw status }
 const validId = v => typeof v==='string' && /^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/.test(v)
 const reply = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})
 let cached
-async function salesforce(env) {
-  const host=env.SF_HOST
-  check(/^https:\/\/[a-z0-9.-]+\.my\.salesforce\.com$/i.test(host),503)
+function unavailable(reason){throw reply({error:true,reason},503)}
+export async function salesforce(env) {
+  const raw=(env.SF_HOST||'').trim().replace(/\/+$/,'')
+  if(!raw) unavailable('CONFIG_HOST')
+  const host=raw.includes('://')?raw:'https://'+raw
+  if(!(/^https:\/\/[a-z0-9.-]+\.my\.salesforce\.com$/i.test(host))) unavailable('HOST_FORMAT')
+  const id=env.SF_CLIENT_ID?.trim(),secret=env.SF_CLIENT_SECRET?.trim()
+  if(!id || !secret) unavailable('CONFIG_OAUTH')
   if (!cached || cached.host!==host || cached.until<Date.now()) {
     const res=await fetch(host+'/services/oauth2/token',{method:'POST',redirect:'error',body:new URLSearchParams({
-      grant_type:'client_credentials',client_id:env.SF_CLIENT_ID,client_secret:env.SF_CLIENT_SECRET
-    })})
-    check(res.ok,503)
-    cached={host,token:(await res.json()).access_token,until:Date.now()+300000}
+      grant_type:'client_credentials',client_id:id,client_secret:secret
+    })}).catch(()=>unavailable('HOST_CONNECTION'))
+    const result=await res.json().catch(()=>({}))
+    if(!res.ok || !result.access_token){
+      const reason=new Map([['invalid_client','CLIENT'],['invalid_client_id','CLIENT'],['invalid_grant','GRANT'],['unsupported_grant_type','FLOW']])
+      unavailable(reason.get(result.error)||'OAUTH')
+    }
+    cached={host,token:result.access_token,until:Date.now()+300000}
   }
   async function call(path,body) {
     const result=await fetch(host+'/services/data/v64.0/'+path,{
@@ -105,6 +114,6 @@ export default {
       try{body=JSON.parse(raw)}catch{throw 400}
       check(body && typeof body==='object')
       return reply(await handle(url.pathname,body,account,env,await salesforce(env)))
-    }catch(e){return reply({error:true},Number.isInteger(e)?e:503)}
+    }catch(e){if(e instanceof Response)return e;return reply({error:true},Number.isInteger(e)?e:503)}
   }
 }
