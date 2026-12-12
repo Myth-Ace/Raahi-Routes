@@ -57,3 +57,23 @@ try{
   await salesforce(env)
 }finally{globalThis.fetch=original}
 console.log('Connection checks passed')
+
+try{
+  globalThis.fetch=async(url,init)=>{
+    if(url.includes('accounts:lookup'))return Response.json({users:[{email,emailVerified:true,localId:'abc'}]})
+    if(url.includes('/oauth2/token')){
+      assert.equal(new URLSearchParams(init.body).get('grant_type'),'client_credentials')
+      return Response.json({access_token:'fake'})
+    }
+    const q=new URL(url).searchParams.get('q')
+    if(q.includes('FROM Case'))return Response.json([{errorCode:'INVALID_FIELD',message:'private'}],{status:400})
+    if(q.includes('FROM Departure__c'))return Response.json({records:[{Travel_Package__r:null},{Travel_Package__r:{Name:'Manali'}}]})
+    return Response.json({records:[]})
+  }
+  const r=await worker.fetch(tokenReq,{SF_HOST:'demo.my.salesforce.com',SF_CLIENT_ID:'test',SF_CLIENT_SECRET:'test'})
+  const state=await r.json()
+  assert.equal(state.departures.length,1)
+  assert.deepEqual(state.warnings,['CASES_INVALID_FIELD','PACKAGE_ACCESS'])
+  assert(!JSON.stringify(state).includes('private'))
+}finally{globalThis.fetch=original}
+console.log('Partial load passed')

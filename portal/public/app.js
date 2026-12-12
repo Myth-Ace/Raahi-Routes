@@ -13,7 +13,7 @@ async function api(route,body){
   if(!res.ok || !res.headers.get('content-type')?.includes('application/json')){
     if(res.status===503){
       const {reason}=await res.json().catch(()=>({}))
-      throw Error('Signed in. Booking service unavailable. Support code: '+(reason||'SERVICE'))
+      throw Error('Signed in. Booking service unavailable. Support code: '+(reason||'EDGE_RESPONSE'))
     }
     throw Error(({409:'Already submitted. Refresh to see the latest status.',422:'Those seats are no longer available. Refresh to see departures.',403:'Please verify your email and sign in again.'})[res.status]||'Unable to verify the result. Refresh your bookings before trying again.')
   }
@@ -24,6 +24,8 @@ function render(book=false){
   el('newTrip').setAttribute('aria-pressed',String(book))
   const {departures,bookings,options}=state
   const trip=new URLSearchParams(location.search).get('trip')
+  const issue=state.warnings?.find(s=>s.startsWith(book?'DEPARTURES_':'BOOKINGS_'))
+  if(issue){content.textContent='Unable to load this section. Refresh to retry.';return}
   if(book){
     const list=departures.filter(d=>trip && d.title===trip)
     const available=list.length?list:departures
@@ -47,7 +49,7 @@ async function refresh(book,message){
   state=await api('me')
   el('email').textContent=state.email
   render(book)
-  notice.textContent=message
+  notice.textContent=[message,state.warnings?.length?'Some trip data is unavailable. Support code: '+state.warnings.join(', '):''].filter(Boolean).join(' ')
 }
 el('mine').onclick=()=>{if(!busy&&state)render()}
 el('newTrip').onclick=()=>{if(!busy&&state)render(true)}

@@ -29,9 +29,9 @@ export async function salesforce(env) {
   const id=env.SF_CLIENT_ID?.trim(),secret=env.SF_CLIENT_SECRET?.trim()
   if(!id || !secret) unavailable('CONFIG_OAUTH')
   if (!cached || cached.host!==host || cached.until<Date.now()) {
-    const res=await fetch(host+'/services/oauth2/token',{method:'POST',redirect:'error',body:new URLSearchParams({
+    const res=await fetch(host+'/services/oauth2/token',{method:'POST',redirect:'error',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({
       grant_type:'client_credentials',client_id:id,client_secret:secret
-    })}).catch(()=>unavailable('HOST_CONNECTION'))
+    }).toString()}).catch(()=>unavailable('HOST_CONNECTION'))
     const result=await res.json().catch(()=>({}))
     if(!res.ok || !result.access_token){
       const reason=new Map([['invalid_client','CLIENT'],['invalid_client_id','CLIENT'],['invalid_grant','GRANT'],['unsupported_grant_type','FLOW']])
@@ -40,35 +40,48 @@ export async function salesforce(env) {
     cached={host,token:result.access_token,until:Date.now()+300000}
   }
   async function call(path,body) {
+    const token=cached?.token
+    if(!token)unavailable("SESSION")
     const result=await fetch(host+'/services/data/v64.0/'+path,{
       method:body?'POST':'GET',redirect:'error',
-      headers:{Authorization:'Bearer '+cached.token,'Content-Type':'application/json','Sforce-Auto-Assign':'TRUE'},
+      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Sforce-Auto-Assign':'TRUE'},
       body:body?JSON.stringify(body):undefined
-    })
+    }).catch(()=>unavailable('API_CONNECTION'))
     if(result.status===401) cached=null
     if(!result.ok){
-      const code=(await result.json())?.[0]?.errorCode
+      const code=(await result.json().catch(()=>[]))?.[0]?.errorCode
       console.warn('Salesforce request failed',result.status,code)
-      throw code==='DUPLICATE_VALUE'?409:502
+      if(code==='DUPLICATE_VALUE')throw 409
+      if(['INVALID_FIELD','INVALID_TYPE','INSUFFICIENT_ACCESS_OR_READONLY','INVALID_SESSION_ID','API_DISABLED_FOR_ORG','REQUEST_LIMIT_EXCEEDED','MALFORMED_QUERY','REQUIRED_FIELD_MISSING','CANNOT_EXECUTE_FLOW_TRIGGER'].includes(code)) unavailable(code)
+      unavailable('HTTP_'+result.status)
     }
-    return result.json()
+    return result.json().catch(()=>unavailable('API_FORMAT'))
   }
   return {query: async q=>(await call('query?q='+encodeURIComponent(q))).records,create:(type,data)=>call('sobjects/'+type,data)}
 }
 export async function handle(path,data,{email,ownerKey},env,{query,create}){
-  const date=env.DATE_FIELD,seats=env.SEATS_FIELD
-  check([date,seats].every(k=>/^[A-Za-z][A-Za-z0-9_]*__c$/.test(k)),503)
+  const date=env.DATE_FIELD?.trim()||'Start_Date__c',seats=env.SEATS_FIELD?.trim()||'Available_Seats__c'
+  if(![date,seats].every(k=>/^[A-Za-z][A-Za-z0-9_]*__c$/.test(k)))unavailable('FIELD_CONFIG')
   check(/^[a-f0-9]{64}$/.test(ownerKey),403)
   const owner="Portal_Owner__c = '"+ownerKey+"'"
   const departures='SELECT Id,Travel_Package__r.Name,'+date+','+seats+' FROM Departure__c WHERE Portal_Open__c = TRUE AND Travel_Package__c != NULL AND '+date+' >= TODAY AND '+seats+' > 0'
   if(path==='/api/me'){
-    const [ds,bs,cs]=await Promise.all([
+    const warnings=[]
+    const results=await Promise.allSettled([
       query(departures+' ORDER BY '+date+' LIMIT 300'),
       query('SELECT Id,Name,Status__c,Number_of_Travellers__c,Departure__r.Travel_Package__r.Name,Departure__r.'+date+' FROM Booking__c WHERE '+owner+' ORDER BY CreatedDate DESC LIMIT 200'),
       query('SELECT Booking__c,CaseNumber,Status,Issue_Category__c FROM Case WHERE Booking__r.'+owner+' AND Portal_Request__c != NULL ORDER BY CreatedDate DESC LIMIT 500')
     ])
-    return {email,options:Object.values(categories).flat(),
-      departures:ds.map(d=>({id:d.Id,title:d.Travel_Package__r.Name,date:d[date],seats:d[seats]})),
+    const [ds,bs,cs]=await Promise.all(results.map(async (result,i)=>{
+      if(result.status==='fulfilled'&&Array.isArray(result.value))return result.value
+      const e=result.reason
+      const code=e instanceof Response?(await e.json()).reason:'QUERY'
+      warnings.push(['DEPARTURES','BOOKINGS','CASES'][i]+'_'+code)
+      return []
+    }))
+    if(ds.some(d=>!d.Travel_Package__r?.Name))warnings.push('PACKAGE_ACCESS')
+    return {email,warnings,options:Object.values(categories).flat(),
+      departures:ds.filter(d=>d.Travel_Package__r?.Name).map(d=>({id:d.Id,title:d.Travel_Package__r.Name,date:d[date],seats:d[seats]})),
       bookings:bs.map(b=>({id:b.Id,ref:b.Name,status:b.Status__c,count:b.Number_of_Travellers__c,
         title:b.Departure__r?.Travel_Package__r?.Name||'Trip',date:b.Departure__r?.[date],
         cases:cs.filter(c=>c.Booking__c===b.Id).map(c=>({ref:c.CaseNumber,status:c.Status,issue:c.Issue_Category__c}))}))}
@@ -88,13 +101,14 @@ export async function handle(path,data,{email,ownerKey},env,{query,create}){
   const [booking]=await query("SELECT Id FROM Booking__c WHERE "+owner+" AND Id = '"+data.id+"' LIMIT 1")
   check(booking,404)
   const [type]=await query("SELECT Id FROM RecordType WHERE SobjectType='Case' AND IsActive=TRUE AND DeveloperName='"+group+"' LIMIT 1")
-  check(type,503)
+  if(!type) unavailable('CASE_TYPE')
   await create('Case',{Booking__c:booking.Id,RecordTypeId:type.Id,Origin:'Web',Status:'New',SuppliedEmail:email,
     Subject:data.issue+' — traveller portal',Issue_Category__c:data.issue,Description:data.details.trim(),Portal_Request__c:data.key})
   return {ok:true}
 }
 export default {
   async fetch(req,env,ctx){
+    let stage="REQUEST"
     try{
       const url=new URL(req.url)
       if(!url.pathname.startsWith('/api/')){
@@ -107,13 +121,17 @@ export default {
       const read=url.pathname==='/api/me'
       check(read?req.method==='GET':req.method==='POST' && req.headers.get('Origin')===url.origin &&
         req.headers.get('Content-Type')==='application/json',403)
+      stage="IDENTITY"
       const account=await identify(req)
       const raw=read?'{}':await req.text()
       check(raw.length<=10000)
       let body
       try{body=JSON.parse(raw)}catch{throw 400}
       check(body && typeof body==='object')
-      return reply(await handle(url.pathname,body,account,env,await salesforce(env)))
-    }catch(e){if(e instanceof Response)return e;return reply({error:true},Number.isInteger(e)?e:503)}
+      stage="OAUTH_REQUEST"
+      const db=await salesforce(env)
+      stage="RECORDS"
+      return reply(await handle(url.pathname,body,account,env,db))
+    }catch(e){if(e instanceof Response)return e;return Number.isInteger(e)?reply({error:true},e):reply({error:true,reason:stage},503)}
   }
 }
