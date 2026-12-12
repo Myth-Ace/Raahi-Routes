@@ -1,3 +1,16 @@
+import {config} from './public/config.mjs'
+export async function identify(req,request=fetch){
+  const token=req.headers.get('Authorization')?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/)?.[1]
+  check(token && token.length<10000,403)
+  const res=await request('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+config.apiKey,{
+    method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token})
+  })
+  check(res.ok,403)
+  const user=(await res.json()).users?.[0]
+  check(user?.emailVerified===true && !user.disabled && user.localId && user.email?.length<=80,403)
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(config.projectId+':'+user.localId))
+  return {email:user.email,ownerKey:Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')}
+}
 const categories = {
   Booking_Support: ['Booking Cancellation','Trip Rescheduling','Itinerary Request','Travel Document Issue','General Enquiry','Other'],
   Finance_Support: ['Refund Request','Payment Issue'],
@@ -33,10 +46,11 @@ async function salesforce(env) {
   }
   return {query: async q=>(await call('query?q='+encodeURIComponent(q))).records,create:(type,data)=>call('sobjects/'+type,data)}
 }
-export async function handle(path,data,email,env,{query,create}){
+export async function handle(path,data,{email,ownerKey},env,{query,create}){
   const date=env.DATE_FIELD,seats=env.SEATS_FIELD
   check([date,seats].every(k=>/^[A-Za-z][A-Za-z0-9_]*__c$/.test(k)),503)
-  const owner="Portal_Email__c = '"+email.replaceAll('\\','\\\\').replaceAll("'","\\'")+"'"
+  check(/^[a-f0-9]{64}$/.test(ownerKey),403)
+  const owner="Portal_Owner__c = '"+ownerKey+"'"
   const departures='SELECT Id,Travel_Package__r.Name,'+date+','+seats+' FROM Departure__c WHERE Portal_Open__c = TRUE AND Travel_Package__c != NULL AND '+date+' >= TODAY AND '+seats+' > 0'
   if(path==='/api/me'){
     const [ds,bs,cs]=await Promise.all([
@@ -56,7 +70,7 @@ export async function handle(path,data,email,env,{query,create}){
     const [d]=await query(departures+" AND Id = '"+data.id+"' LIMIT 1")
     check(d && data.count<=d[seats],422)
     await create('Booking__c',{Departure__c:d.Id,Number_of_Travellers__c:data.count,Status__c:'Pending',
-      Portal_Email__c:email,Portal_Request__c:data.key})
+      Portal_Owner__c:ownerKey,Portal_Email__c:email,Portal_Request__c:data.key})
     return {ok:true}
   }
   check(path==='/api/support')
@@ -74,25 +88,23 @@ export default {
   async fetch(req,env,ctx){
     try{
       const url=new URL(req.url)
-      check(env.ACCESS_AUD && ctx.access?.aud===env.ACCESS_AUD,403)
-      const email=(await ctx.access.getIdentity())?.email?.trim().toLowerCase()
-      check(email && email.length<=80 && /^[^\s@]+@[^\s@]+$/.test(email),403)
       if(!url.pathname.startsWith('/api/')){
         const asset=await env.ASSETS.fetch(req)
         const res=new Response(asset.body,asset)
-        res.headers.set('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        res.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://*.googleapis.com https://raahi-routes-travel-8a594.firebaseapp.com; frame-src https://raahi-routes-travel-8a594.firebaseapp.com https://accounts.google.com; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         res.headers.set('Cache-Control','private, no-store')
         return res
       }
       const read=url.pathname==='/api/me'
       check(read?req.method==='GET':req.method==='POST' && req.headers.get('Origin')===url.origin &&
         req.headers.get('Content-Type')==='application/json',403)
+      const account=await identify(req)
       const raw=read?'{}':await req.text()
       check(raw.length<=10000)
       let body
       try{body=JSON.parse(raw)}catch{throw 400}
       check(body && typeof body==='object')
-      return reply(await handle(url.pathname,body,email,env,await salesforce(env)))
+      return reply(await handle(url.pathname,body,account,env,await salesforce(env)))
     }catch(e){return reply({error:true},Number.isInteger(e)?e:503)}
   }
 }

@@ -1,12 +1,17 @@
+import {config} from './config.mjs'
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'
+import {getAuth,setPersistence,browserSessionPersistence,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'
+const auth=getAuth(initializeApp(config))
 const el=id=>document.getElementById(id)
 const content=el('content'),notice=el('notice')
 const escape=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const date=s=>s?new Date(s.slice(0,10)+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'Date pending'
 let state,busy=false
 async function api(route,body){
-  const res=await fetch('/api/'+route,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
+  const token=await auth.currentUser.getIdToken()
+  const res=await fetch('/api/'+route,{headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},cache:'no-store',...(body?{method:'POST',body:JSON.stringify(body)}:{})})
   if(!res.ok || !res.headers.get('content-type')?.includes('application/json')){
-    throw Error(({409:'Already submitted. Refresh to see the latest status.',422:'Those seats are no longer available. Refresh to see departures.',403:'Please sign in again.'})[res.status]||'Unable to verify the result. Refresh your bookings before trying again.')
+    throw Error(({409:'Already submitted. Refresh to see the latest status.',422:'Those seats are no longer available. Refresh to see departures.',503:'Signed in. The booking service is currently unavailable.',403:'Please verify your email and sign in again.'})[res.status]||'Unable to verify the result. Refresh your bookings before trying again.')
   }
   return res.json()
 }
@@ -60,4 +65,42 @@ content.onsubmit=async event=>{
   finally{button.disabled=false;busy=false;notice.scrollIntoView()}
 }
 window.onpageshow=e=>{if(e.persisted)location.reload()}
-refresh(location.search.includes('trip='),'').catch(e=>notice.textContent=e.message)
+const login=el('login'),address=el('address'),password=el('password')
+const info=msg=>{notice.textContent=msg;notice.scrollIntoView({block:'nearest'})}
+async function attempt(action){
+  if(busy)return
+  busy=true
+  try{await action()}
+  catch(e){
+    info(e.code?'Sign-in error ('+e.code+'). Please try again.':e.message)
+  }finally{busy=false}
+}
+async function enter(user){
+  if(!user){login.hidden=false;notice.textContent='';return}
+  if(!user.emailVerified){
+    try{await sendEmailVerification(user)}
+    finally{await signOut(auth);login.hidden=false;password.value=''}
+    info('Check your inbox for the verification link, then sign in again.')
+    return
+  }
+  login.hidden=true
+  password.value=''
+  el('logout').hidden=false
+  el('email').textContent=user.email
+  notice.textContent='Loading your trips…'
+  await refresh(location.search.includes('trip='),'')
+  el('tabs').hidden=false
+}
+login.onsubmit=e=>{
+  e.preventDefault()
+  const fn=e.submitter?.name==='signup'?createUserWithEmailAndPassword:signInWithEmailAndPassword
+  attempt(async()=>enter((await fn(auth,address.value.trim(),password.value)).user))
+}
+el('google').onclick=()=>attempt(async()=>enter((await signInWithPopup(auth,new GoogleAuthProvider())).user))
+el('reset').onclick=()=>attempt(async()=>{
+  if(!address.reportValidity())return
+  await sendPasswordResetEmail(auth,address.value.trim())
+  info('If your email is registered, check your inbox for a reset link.')
+})
+el('logout').onclick=async()=>{content.replaceChildren();await signOut(auth);location.replace('/')}
+attempt(async()=>{await setPersistence(auth,browserSessionPersistence);await auth.authStateReady();await enter(auth.currentUser)})

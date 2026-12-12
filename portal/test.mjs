@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
-import worker,{handle} from './worker.mjs'
+import worker,{handle,identify} from './worker.mjs'
 const id='a00000000000001',key=crypto.randomUUID(),env={DATE_FIELD:'Departure_Date__c',SEATS_FIELD:'Available_Seats__c'}
 const email='test@example.org', writes=[]
 const db={query:async q=>{
  if(q.includes('FROM Departure__c')) return [{Id:id,Available_Seats__c:3,Travel_Package__r:{Name:'Manali'}}]
  if(q.includes('FROM RecordType'))return [{Id:q.match(/DeveloperName='(.*?)'/)[1]}]
  if(q.includes('FROM Case'))return []
- assert(q.includes("Portal_Email__c = 'test@example.org'")||q.includes("Portal_Email__c = 'other@example.org'"))
- return q.includes("'test@example.org'")?[{Id:id}]:[]
+ assert(q.includes("Portal_Owner__c = '"))
+ return q.includes('a'.repeat(64))?[{Id:id}]:[]
 },create:(t,b)=>writes.push([t,b])}
-const run=(p,data,user=email)=>handle('/api/'+p,{id,key,...data},user,env,db)
+const run=(p,data,user=email)=>handle('/api/'+p,{id,key,...data}, {email:user,ownerKey:(user===email?'a':'b').repeat(64)},env,db)
 assert.equal((await worker.fetch(new Request('https://example.org/api/me'),{},{})).status,403)
 assert.equal((await worker.fetch(new Request('https://example.org/api/book',{method:'POST'}),{ACCESS_AUD:'a'},{access:{aud:'a',getIdentity:async()=>({email})}})).status,403)
 await run('book',{count:2,email:'fake@test.com'})
@@ -26,4 +26,11 @@ for(const [category,group] of [['Refund Request','Finance'],['Itinerary Request'
  assert.equal(writes.at(-1)[1].RecordTypeId,group+'_Support')
  assert.equal(writes.at(-1)[1].Booking__c,id)
 }
+const tokenReq = new Request('https://example.org/api/me',{headers:{Authorization:'Bearer test.mock.value'}})
+const mock=(emailVerified,localId)=>async()=>Response.json({users:[{email,emailVerified,localId}]})
+await assert.rejects(identify(tokenReq,mock(false,'1')),e=>e===403)
+await assert.rejects(identify(tokenReq,async()=>new Response(null,{status:400})),e=>e===403)
+const a=await identify(tokenReq,mock(true,'1')),b=await identify(tokenReq,mock(true,'2'))
+assert.notEqual(a.ownerKey,b.ownerKey)
+assert.equal(writes[0][1].Portal_Owner__c,'a'.repeat(64))
 console.log('Portal checks passed')

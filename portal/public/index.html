@@ -1,8 +1,17 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>My bookings · Raahi Routes</title><link rel="stylesheet" href="/style.css">
-<header><a href="https://myth-ace.github.io/Raahi-Routes/">← Raahi Routes</a><a href="/cdn-cgi/access/logout">Sign out</a></header>
+<title>My bookings · Raahi Routes</title><style>[hidden]{display:none!important}#login{max-width:560px;margin:20px auto}#reset{background:white;color:#14614d}</style><link rel="stylesheet" href="/style.css">
+<header><a href="https://myth-ace.github.io/Raahi-Routes/">← Raahi Routes</a><button hidden id="logout">Sign out</button></header>
 <main><section><small>TRAVELLER ACCOUNT</small><h1>Your trips</h1><div id="email"></div></section>
-<nav><button id="mine">My bookings</button><button id="newTrip">Book a trip</button></nav>
-<p role="status" id="notice">Loading your trips…</p>
+<form hidden id="login" method="post">
+<h2>Sign in to Raahi Routes</h2>
+<p>Request a booking, check your trip status or get help with a journey.</p>
+<button type="button" id="google">Continue with Google</button>
+<p>Or use your email</p>
+<label>Email<input required type="email" autocomplete="email" id="address"></label>
+<label>Password<input required type="password" minlength="6" autocomplete="current-password" id="password"></label>
+<div class="row"><button>Sign in</button><button name="signup">Create account</button><button type="button" id="reset">Forgot password?</button></div>
+</form>
+<nav hidden id="tabs"><button id="mine">My bookings</button><button id="newTrip">Book a trip</button></nav>
+<p role="status" id="notice">Connecting to sign-in…</p>
 <div id="content"></div>
 </main><script src="/app.js" type="module"></script></html>
