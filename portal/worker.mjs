@@ -1,12 +1,15 @@
 import {config} from './public/config.mjs'
-export async function identify(req,request=fetch){
+export async function identify(req,request=(...args)=>globalThis.fetch(...args)){
   const token=req.headers.get('Authorization')?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/)?.[1]
   check(token && token.length<10000,403)
-  const res=await request('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+config.apiKey,{
+  let res
+  try { res=await request('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+config.apiKey,{
     method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token})
-  })
+  }) } catch { unavailable('IDENTITY_CONNECTION') }
+  if(res.status===429 || res.status>=500) unavailable('IDENTITY_UPSTREAM')
   check(res.ok,403)
-  const user=(await res.json()).users?.[0]
+  let user
+  try { user=(await res.json())?.users?.[0] } catch { unavailable('IDENTITY_FORMAT') }
   check(user?.emailVerified===true && !user.disabled && user.localId && user.email?.length<=80,403)
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(config.projectId+':'+user.localId))
   return {email:user.email,ownerKey:Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')}
@@ -29,7 +32,7 @@ export async function salesforce(env) {
   const id=env.SF_CLIENT_ID?.trim(),secret=env.SF_CLIENT_SECRET?.trim()
   if(!id || !secret) unavailable('CONFIG_OAUTH')
   if (!cached || cached.host!==host || cached.until<Date.now()) {
-    const res=await fetch(host+'/services/oauth2/token',{method:'POST',redirect:'error',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({
+    const res=await globalThis.fetch(host+'/services/oauth2/token',{method:'POST',redirect:'error',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({
       grant_type:'client_credentials',client_id:id,client_secret:secret
     }).toString()}).catch(()=>unavailable('HOST_CONNECTION'))
     const result=await res.json().catch(()=>({}))
@@ -42,7 +45,7 @@ export async function salesforce(env) {
   async function call(path,body) {
     const token=cached?.token
     if(!token)unavailable("SESSION")
-    const result=await fetch(host+'/services/data/v64.0/'+path,{
+    const result=await globalThis.fetch(host+'/services/data/v64.0/'+path,{
       method:body?'POST':'GET',redirect:'error',
       headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Sforce-Auto-Assign':'TRUE'},
       body:body?JSON.stringify(body):undefined
