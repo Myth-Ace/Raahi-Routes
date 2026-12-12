@@ -1,5 +1,5 @@
 import React from 'react';
-const base = import.meta.env.VITE_PORTAL_URL;
+const base = import.meta.env.VITE_PORTAL_URL ?? 'https://raahi-routes.miteshjangid18.workers.dev';
 export function AccountLink({trip}) {
   if (!base || !/^https:\/\/[a-z0-9.-]+\/?$/i.test(base)) return null;
   const url = new URL(base);
