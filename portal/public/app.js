@@ -11,6 +11,10 @@ async function api(route,body){
   const token=await auth.currentUser.getIdToken()
   const res=await fetch('/api/'+route,{headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},cache:'no-store',...(body?{method:'POST',body:JSON.stringify(body)}:{})})
   if(!res.ok || !res.headers.get('content-type')?.includes('application/json')){
+    if(res.status===400 && body){
+      const {issues}=await res.json().catch(()=>({}))
+      if(issues?.length)throw Error('Request rejected. Share these checks with support. '+issues.join(' • '))
+    }
     if(res.status===503){
       const {reason}=await res.json().catch(()=>({}))
       throw Error('Signed in. Booking service unavailable. Support code: '+(reason||'EDGE_RESPONSE'))
@@ -67,7 +71,7 @@ content.onsubmit=async event=>{
     form.remove()
     history.replaceState(null,'','/')
     await refresh(false,data.issue?'Support case created. Track its status below.':'Request received. Your booking is pending confirmation.')
-  }catch(e){notice.textContent=e.message}
+  }catch(e){notice.style.overflowWrap='anywhere';notice.textContent=e.message}
   finally{button.disabled=false;busy=false;notice.scrollIntoView()}
 }
 window.onpageshow=e=>{if(e.persisted)location.reload()}

@@ -58,14 +58,48 @@ export async function salesforce(env) {
       const errors=await result.json().catch(()=>[])
       const problem=Array.isArray(errors)?errors[0]:errors
       const code=problem?.errorCode
-      if(body && /^[A-Z][A-Z0-9_]{1,75}$/.test(code||'') && code!=='DUPLICATE_VALUE'){
+      if(body && result.status===400 && code!=='DUPLICATE_VALUE'){
+        const problems=Array.isArray(errors)?errors:[errors]
+        const issues=new Set()
+        const object=path==='sobjects/Case'?'Case':'Booking__c'
         const known=[...Object.keys(body),'Contact__c','Opportunity__c','Price_Per_Person__c','Travel_Type__c','Registration_ID__c','Travel_Package__c','CurrencyIsoCode']
-        const fields=known.filter(k=>Array.isArray(problem.fields)&&problem.fields.includes(k))
-        if(!fields.length && ['INVALID_FIELD_FOR_INSERT_UPDATE','REQUIRED_FIELD_MISSING'].includes(code)){
-          const words=String(problem.message||'').split(/[^a-zA-Z0-9_]+/)
-          fields.push(...known.filter(k=>words.includes(k)))
+        for(const p of problems){
+          const name=/^[A-Z][A-Z0-9_]{1,75}$/.test(p?.errorCode||'')?p.errorCode:'HTTP_400'
+          const message=String(p?.message||'')
+          const fields=known.filter(k=>p?.fields?.includes?.(k)||message.split(/[^a-zA-Z0-9_]+/).includes(k))
+          const rule=[
+            [/enter customer, departure, traveller count, price, and status/i,'Booking_Required_Details'],
+            [/price_must_be_positive/i,'Price_Must_Be_Positive'],
+            [/amount paid cannot be negative/i,'Amount_Paid_Must_Be_Valid'],
+            [/enter a cancellation reason/i,'Cancellation_Reason_Required'],
+            [/discount must be in range/i,'Discount_Must_Be_In_Range'],
+            [/does not have enough available seats/i,'Prevent_Departure_Overbooking'],
+            [/traveller must be positive/i,'Travellers_Must_Be_Positive']
+          ].find(([pattern])=>pattern.test(message))?.[1]
+          issues.add([object,rule||name,...fields].join(' / '))
         }
-        unavailable([path==='sobjects/Case'?'CASE':'BOOK',code,...fields].join('_'))
+        // Only read schema after a rejected write. Never replay a write.
+        await Promise.all(['Booking__c','Case'].map(async type=>{
+          try{
+            const meta=await call('sobjects/'+type+'/describe')
+            if(!Array.isArray(meta.fields))throw Error()
+            if(!meta.createable)issues.add(type+' / CREATE_ACCESS')
+            const expected=type==='Booking__c'?['Contact__c','Price_Per_Person__c','Departure__c','Number_of_Travellers__c','Status__c','Portal_Owner__c','Portal_Email__c','Portal_Request__c']:['Booking__c','RecordTypeId','Origin','Status','SuppliedEmail','Subject','Issue_Category__c','Description','Portal_Request__c']
+            const names=new Map(meta.fields.map(f=>[f.name,f]))
+            for(const k of expected){
+              const f=names.get(k)
+              if(!f?.createable)issues.add(type+' / CHECK_WRITE / '+k)
+              const v=type===object?body[k]:({Status__c:'Pending',Status:'New',Origin:'Web'})[k]
+              if(v && f?.restrictedPicklist && f.picklistValues?.length && !f.picklistValues.some(x=>x.active&&x.value===v))issues.add(type+' / PICKLIST / '+k)
+              if(typeof v==='string' && f?.length>0 && v.length>f.length)issues.add(type+' / LENGTH / '+k)
+            }
+            for(const f of meta.fields)if(f.createable && !f.nillable && !f.defaultedOnCreate && !f.autoNumber && !expected.includes(f.name))issues.add(type+' / REQUIRED / '+(known.includes(f.name)?f.name:'OTHER_FIELD'))
+            if(type==='Case' && meta.recordTypeInfos)for(const group of Object.keys(categories)){
+              if(!meta.recordTypeInfos.some(r=>r.available && (r.developerName===group||r.name===group.replaceAll('_',' '))))issues.add('Case / CHECK_RECORD_TYPE / '+group)
+            }
+          }catch{issues.add(type+' / SCHEMA_UNAVAILABLE')}
+        }))
+        throw reply({error:true,issues:[...issues],reason:'REQUEST_REJECTED'},400)
       }
       console.warn('Salesforce request failed',result.status,code)
       if(code==='DUPLICATE_VALUE')throw 409

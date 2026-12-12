@@ -77,3 +77,30 @@ try{
   assert(!JSON.stringify(state).includes('private'))
 }finally{globalThis.fetch=original}
 console.log('Partial load passed')
+
+try{
+  let writes=0, reads=0
+  globalThis.fetch=async(url,init)=>{
+    if(url.endsWith('/token'))return Response.json({access_token:'fake'})
+    if(url.endsWith('/describe')){
+      reads++
+      return Response.json({createable:true,fields:[]})
+    }
+    writes++
+    assert.equal(init.redirect,'manual')
+    assert.equal(init.headers['Sforce-Auto-Assign'],url.endsWith('/Case')?'TRUE':undefined)
+    return Response.json(['Enter customer, departure, traveller count, price, and status.','Price_Must_Be_Positive','private@example.org'].map(message=>({errorCode:'FIELD_CUSTOM_VALIDATION_EXCEPTION',message})),{status:400})
+  }
+  const api=await salesforce({SF_HOST:'mock.my.salesforce.com',SF_CLIENT_ID:'x',SF_CLIENT_SECRET:'x'})
+  for(const type of ['Booking__c','Case']){
+    try{await api.create(type,{Status__c:'Pending'});assert.fail()}catch(e){
+      assert.equal(e.status,400)
+      const msg=JSON.stringify(await e.json())
+      for(const s of ['Booking_Required_Details','Price_Must_Be_Positive','CHECK_WRITE / Contact__c','CHECK_WRITE / Price_Per_Person__c'])assert(msg.includes(s))
+      assert(!msg.includes('private'))
+    }
+  }
+  assert.equal(writes,2)
+  assert.equal(reads,4)
+}finally{globalThis.fetch=original}
+console.log('Multiple errors, schema checks, routing and redaction passed')
