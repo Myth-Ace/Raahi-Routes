@@ -95,7 +95,7 @@ export async function salesforce(env) {
             const meta=await call('sobjects/'+type+'/describe')
             if(!Array.isArray(meta.fields))throw Error()
             if(!meta.createable)issues.add(type+' / CREATE_ACCESS')
-            const expected=type==='Booking__c'?['Contact__c','Price_Per_Person__c','Departure__c','Number_of_Travellers__c','Status__c','Portal_Owner__c','Portal_Email__c','Portal_Request__c']:['Booking__c','RecordTypeId','Origin','Status','SuppliedEmail','Subject','Issue_Category__c','Description','Portal_Request__c']
+            const expected=type==='Booking__c'?['Travel_Type__c','Contact__c','Price_Per_Person__c','Departure__c','Number_of_Travellers__c','Status__c','Portal_Owner__c','Portal_Email__c','Portal_Request__c']:['Booking__c','RecordTypeId','Origin','Status','SuppliedEmail','Subject','Issue_Category__c','Description','Portal_Request__c']
             const names=new Map(meta.fields.map(f=>[f.name,f]))
             for(const k of expected){
               const f=names.get(k)
@@ -120,12 +120,20 @@ export async function salesforce(env) {
     return result.json().catch(()=>unavailable('API_FORMAT'))
   }
   return {query: async q=>(await call('query?q='+encodeURIComponent(q))).records,create:(type,data)=>call('sobjects/'+type,data),
+    getTypes:async()=>{
+      const meta=await call('sobjects/Booking__c/describe')
+      const field=meta.fields.find(f=>f.name==='Travel_Type__c')
+      if(!field?.createable)unavailable('TRAVEL_TYPE_ACCESS')
+      const choices=field.picklistValues.filter(p=>p.active && p.value).map(({label,value})=>({label,value}))
+      if(!choices.length)unavailable('TRAVEL_TYPE_EMPTY')
+      return choices
+    },
     createPair:(customer,booking)=>call('composite',{allOrNone:true,compositeRequest:[
       {method:'POST',url:'/services/data/v64.0/sobjects/Contact',referenceId:'customer',body:customer},
       {method:'POST',url:'/services/data/v64.0/sobjects/Booking__c',referenceId:'booking',body:{...booking,Contact__c:'@{customer.id}'}}
     ]})}
 }
-export async function handle(path,data,{email,ownerKey},env,{query,create,createPair}){
+export async function handle(path,data,{email,ownerKey},env,{query,create,createPair,getTypes}){
   const date=env.DATE_FIELD?.trim()||'Start_Date__c',seats=env.SEATS_FIELD?.trim()||'Available_Seats__c'
   if(![date,seats].every(k=>/^[A-Za-z][A-Za-z0-9_]*__c$/.test(k)))unavailable('FIELD_CONFIG')
   check(/^[a-f0-9]{64}$/.test(ownerKey),403)
@@ -146,7 +154,11 @@ export async function handle(path,data,{email,ownerKey},env,{query,create,create
       return []
     }))
     if(ds.some(d=>!d.Travel_Package__r?.Name))warnings.push('PACKAGE_ACCESS')
-    return {email,warnings,options:Object.values(categories).flat(),
+    const travelTypes=await getTypes().catch(async e=>{
+      warnings.push(e instanceof Response?(await e.json()).reason:'TRAVEL_TYPE_LOOKUP')
+      return []
+    })
+    return {email,warnings,travelTypes,options:Object.values(categories).flat(),
       departures:ds.filter(d=>d.Travel_Package__r?.Name).map(d=>({id:d.Id,title:d.Travel_Package__r.Name,price:d.Travel_Package__r.Base_Price__c,currency:d.Travel_Package__r.CurrencyIsoCode,date:d[date],seats:d[seats]})),
       bookings:bs.map(b=>({id:b.Id,ref:b.Name,status:b.Status__c,count:b.Number_of_Travellers__c,
         title:b.Departure__r?.Travel_Package__r?.Name||'Trip',date:b.Departure__r?.[date],
@@ -160,10 +172,12 @@ export async function handle(path,data,{email,ownerKey},env,{query,create,create
     const price=d.Travel_Package__r?.Base_Price__c,currency=d.Travel_Package__r?.CurrencyIsoCode
     if(!Number.isSafeInteger(price)||price<=0||!/^[A-Z]{3}$/.test(currency||''))unavailable('PACKAGE_PRICE')
     check(typeof email==='string' && !/[\x00-\x1f\x7f]/.test(email),403)
+    const choices=await getTypes()
+    if(!choices.some(p=>p.value===data.travelType))throw reply({issues:['Refresh and select an available travel type.']},400)
     const escaped=email.replace(/\\/g,'\\\\').replace(/'/g,"\\'")
     const contacts=await query("SELECT Id,Email FROM Contact WHERE Email = '"+escaped+"' LIMIT 2")
     if(contacts.length>1 || (contacts.length && (!validId(contacts[0].Id)||contacts[0].Email?.toLowerCase()!==email.toLowerCase())))unavailable('CONTACT_REVIEW')
-    const booking={Price_Per_Person__c:price,CurrencyIsoCode:currency,Departure__c:d.Id,Number_of_Travellers__c:data.count,Status__c:'Pending',
+    const booking={Travel_Type__c:data.travelType,Price_Per_Person__c:price,CurrencyIsoCode:currency,Departure__c:d.Id,Number_of_Travellers__c:data.count,Status__c:'Pending',
       Portal_Owner__c:ownerKey,Portal_Email__c:email,Portal_Request__c:data.key}
     try{
       if(contacts.length)await create('Booking__c',{...booking,Contact__c:contacts[0].Id})

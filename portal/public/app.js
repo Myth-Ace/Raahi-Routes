@@ -31,6 +31,7 @@ function render(book=false){
   const issue=state.warnings?.find(s=>s.startsWith(book?'DEPARTURES_':'BOOKINGS_'))
   if(issue){content.textContent='Unable to load this section. Refresh to retry.';return}
   if(book){
+    if(!state.travelTypes?.length){content.textContent='Travel types are unavailable. Please contact support before booking.';return}
     const list=departures.filter(d=>trip && d.title===trip)
     const available=list.length?list:departures
     content.innerHTML=!available.length?'<article>No open departures right now. Check back soon.</article>':
@@ -38,6 +39,8 @@ function render(book=false){
       (trip&&!list.length?'<p>No open dates for this package. Other trips are listed below.</p>':'')+
       '<label>Trip and departure<select required name="id"><option value="">Choose a departure</option>'+
       available.map(d=>'<option '+(d.price>=1?'':'disabled ')+'value="'+escape(d.id)+'">'+escape(d.title)+' · '+date(d.date)+' · '+d.seats+' seats left · '+(d.price>=1?escape(d.currency)+' '+Number(d.price).toLocaleString('en-IN')+' per person':'Price unavailable')+'</option>').join('')+
+      '</select></label><label>Travel type<select required name="travelType"><option value="">Choose a travel type</option>'+
+      state.travelTypes.map(t=>'<option value="'+escape(t.value)+'">'+escape(t.label)+'</option>').join('')+
       '</select></label><label>Full name<input name="fullName" autocomplete="name" required maxlength="80"></label><label>Travellers<input name="count" type="number" min="1" required value="1"></label><button>Request booking</button></form>'
     const select=content.querySelector('select')
     if(select) select.onchange=()=>{content.querySelector('[name=count]').max=available.find(d=>d.id===select.value)?.seats||''}
