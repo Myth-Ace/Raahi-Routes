@@ -40,7 +40,7 @@ const paths={
 const icon=k=>'<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="'+paths[k]+'"/></svg>'
 const links={profile:'My Profile',bookings:'My Bookings',book:'Book a trip',saved:'Saved trips',quote:'My Quotations',payments:'Payments & Refunds',passengers:'My Passengers',support:'Support & FAQs',settings:'My Account'}
 for(const item of el('drop').children)item.insertAdjacentHTML('afterbegin',icon(item.hash?.slice(1)||'logout'))
-const photo=t=>site+'images/'+t.key+'-1.jpg'
+const photo=t=>site+'images/'+t.key+(t.key==='meghalaya'?'-2.jpg':'-1.jpg')
 const field=()=>auth.currentUser.displayName||auth.currentUser.email.split('@')[0]
 const face=()=>{
  const url=auth.currentUser.photoURL||''
@@ -50,7 +50,7 @@ const storage=()=> 'raahi:'+auth.currentUser.uid
 function prefs(){try{return JSON.parse(localStorage.getItem(storage()))||{}}catch{return {}}}
 function save(data){try{localStorage.setItem(storage(),JSON.stringify({...prefs(),...data}));return true}catch{info('Browser storage is unavailable. Please enable it to save changes.');return false}}
 function cards(items){
- return items.map(t=>'<article class="card"><img alt="" loading="lazy" src="'+photo(t)+'"><small>'+escape(t.type)+'</small><button data-save="'+t.key+'" aria-label="Save '+t.city+'" aria-pressed="'+(!!userReady&&!!prefs().saved?.includes(t.key))+'">'+icon('saved')+'</button><h3>'+t.city+'</h3><p>'+escape(t.tag)+'</p><div class="row"><a href="'+site+'#/packages/'+t.slug+'">Itinerary ↗</a><a class="button" href="#book/'+t.key+'">Check dates</a></div></article>').join('')
+ return items.map(t=>'<article class="card"><img alt="" loading="lazy" src="'+photo(t)+'"><small>'+escape(t.type)+'</small><button data-save="'+t.key+'" aria-label="Save '+t.city+'" aria-pressed="'+(!!userReady&&!!prefs().saved?.includes(t.key))+'">'+icon('saved')+'</button><span class="duration">'+escape(t.name.match(/\d+ Days/i)?.[0])+'</span><h3>'+t.city+'</h3><p>'+escape(t.tag)+'</p><div class="row"><a href="'+site+'#/packages/'+t.slug+'">Itinerary ↗</a><a class="button" href="#book/'+t.key+'">Check dates</a></div></article>').join('')
 }
 let pendingKey='',userReady=false,ready=false,filter='All trips',query='',page='',selected='',pending='',bucket='All'
 function discover(){
@@ -76,6 +76,10 @@ function route(){
  page=dest|| (location.search.includes('trip=')?'book':'explore')
  selected=trips.find(t=>t.key===arg)?.name||(!dest?new URLSearchParams(location.search).get('trip'):'')
  const home=['explore','find'].includes(page)
+ for(const item of document.querySelectorAll?.('header nav a')||[]){
+   if(item.hash==='#'+(home?'explore':page)) item.setAttribute('aria-current','page')
+   else item.removeAttribute('aria-current')
+ }
  el('explore').hidden=!home
  el('authpanel').hidden=home||userReady||!ready
  el('workspace').hidden=home||!userReady
@@ -165,11 +169,11 @@ function render(book=false){
   const category=b=>/cancel/i.test(b.status)?'Cancelled':b.date&&b.date<today?'Past':'Upcoming'
   content.innerHTML='<div id="bucket" class="tabs">'+['All','Upcoming','Past','Cancelled'].map(x=>'<button aria-pressed="'+(x===bucket)+'">'+x+'</button>').join('')+'</div><div id="results"></div>'
   el('bucket').onclick=e=>{if(e.target.matches('button')){bucket=e.target.textContent;draw()}}
-  el('results').innerHTML=bookings.filter(b=>bucket==='All'||category(b)===bucket).map(b=>'<article class="booking"><img class="cover" alt="" src="'+(trips.find(t=>t.name===b.title)?photo(trips.find(t=>t.name===b.title)):'/hero.jpg')+'"><div class="row"><span>Booking '+escape(b.ref)+'</span><b>'+escape(b.status)+'</b></div><h2>'+escape(b.title)+'</h2>'+date(b.date)+' · '+b.count+' traveller'+(b.count===1?'':'s')+
+  el('results').innerHTML=bookings.filter(b=>bucket==='All'||category(b)===bucket).map(b=>'<article class="booking"><img class="cover" alt="" src="'+(trips.find(t=>t.name===b.title)?photo(trips.find(t=>t.name===b.title)):'/hero.jpg')+'"><div class="row"><span>Booking '+escape(b.ref)+'</span><b class="status-'+escape(b.status)+'">'+escape(b.status)+'</b></div><h2>'+escape(b.title)+'</h2>'+date(b.date)+' · '+b.count+' traveller'+(b.count===1?'':'s')+
     b.cases.map(c=>'<div class="row ticket"><span>Case #'+escape(c.ref)+' · '+escape(c.issue)+'</span><b>'+escape(c.status)+'</b></div>').join('')+
     '<details><summary>Get support for this booking</summary><form><input type="hidden" name="id" value="'+escape(b.id)+'"><label>Issue category<select name="issue" required><option value="">Choose a category</option>'+
     options.map(s=>'<option>'+escape(s)+'</option>').join('')+'</select></label><label>How can we help?<textarea name="details" required rows="4" maxlength="4000" placeholder="Leave out passwords and payment details."></textarea></label><button>Create support case</button></form></details></article>').join('')||
-    '<article><h2>No bookings in this view</h2><p><a href="#book">See upcoming departures →</a></p></article>'
+    '<article class="empty"><h2>No trips in this view</h2><p><a href="#book">See upcoming departures →</a></p></article>'
 }
 async function refresh(book,message){
   state=await api('me')
