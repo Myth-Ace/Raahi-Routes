@@ -22,7 +22,7 @@ function Hero(){
  const navigate=useNavigate()
  const current=byKey[slides[index]]
  const move=d=>setIndex(i=>(i+d+slides.length)%slides.length)
- const matches=PACKAGES.filter(p=>[p.name,p.category,p.region,p.tagline].join(' ').toLowerCase().includes(q.trim().toLowerCase())).slice(0,4)
+ const matches=PACKAGES.filter(p=>[p.name,p.category,p.region,p.tagline].join(' ').toLowerCase().includes(q.trim().toLowerCase().replace(/beaches/g,'beach'))).slice(0,4)
  return <section className="rr-hero" data-testid="home-hero" aria-label="Featured destinations">
   <img className="rr-scene" key={current.key} src={current.gallery[1]} alt="" fetchPriority="high"/>
   <div className="rr-shell rr-stage">

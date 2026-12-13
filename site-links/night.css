@@ -33,7 +33,7 @@ body :focus-visible{outline:2px solid var(--lime);outline-offset:4px}
 .rr-stage{position:relative;display:flex;align-items:center;min-height:clamp(535px,43.5vw,675px);padding-block:58px 75px}
 .rr-copy{width:min(100%,660px)}
 .rr-kicker,.rr-grid small{color:var(--lime);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.21em;gap:10px}
-.rr-copy h1{font-size:clamp(66px,6.7vw,110px);line-height:1.01;letter-spacing:-.065em;margin:21px 0;color:white}
+.rr-copy h1{font-size:clamp(66px,6.7vw,103px);line-height:1.01;letter-spacing:-.055em;word-spacing:.05em;margin:21px 0;color:white}
 .rr-copy em,.rr-title em,.rr-call em,.rr-faq em,.rr-enquire em{font:italic 400 1.14em/.98 var(--editorial);color:var(--lime);letter-spacing:-.025em}
 .rr-copy>p,.rr-call p,.rr-enquire p{font-size:clamp(15px,1.15vw,18px);max-width:440px;line-height:1.7;color:#d0d4d5;margin:0}
 .rr-copy .rr-search{position:relative;max-width:540px;margin:27px 0 20px;gap:12px;border:1px solid #ffffff50;background:#1c2123ed;border-radius:18px;padding:7px 7px 7px 20px;box-shadow:0 10px 28px #0003;color:var(--lime);z-index:3}
@@ -60,7 +60,7 @@ body :focus-visible{outline:2px solid var(--lime);outline-offset:4px}
 .rr-meter b{width:17px;height:3px;background:#ffffff4f;border-radius:3px;padding:0}
 .rr-meter b.lit{background:var(--lime)}
 .rr-title{gap:14px;justify-content:space-between;margin-bottom:27px}
-.rr-title h2,.rr-call h2,.rr-faq h2,.rr-enquire h2{font-size:clamp(36px,3.1vw,54px);letter-spacing:-.05em;line-height:1.1;margin:0}
+.rr-title h2,.rr-call h2,.rr-faq h2,.rr-enquire h2{font-size:clamp(36px,3.1vw,54px);letter-spacing:-.04em;word-spacing:.055em;line-height:1.1;margin:0}
 .rr-title a{gap:7px;font-size:14px;font-weight:650}
 .rr-popular{padding-top:26px}
 .rr-rail{display:flex;gap:20px;scroll-snap-type:x mandatory;scrollbar-width:none;overflow-x:auto;position:relative;padding:3px}
@@ -128,7 +128,7 @@ body :focus-visible{outline:2px solid var(--lime);outline-offset:4px}
  .rr-hero:before{background:linear-gradient(0deg,var(--bg) 26%,#0a0d0e8c 58%,#0a0d0e0f),linear-gradient(90deg,#0a0d0ebe,transparent)}
  .rr-stage{min-height:0;padding-block:112px 84px}
  .rr-kicker{font-size:10px}
- .rr-copy h1{font-size:clamp(45px,13vw,70px);margin:15px 0}
+ .rr-copy h1{font-size:clamp(42px,13vw,70px);margin:15px 0}
  .rr-copy>p{font-size:14px;max-width:350px}
  .rr-copy .rr-search{padding:6px 6px 6px 13px;gap:7px;margin:21px 0 16px}
  .rr-search button{width:44px;height:44px;padding:0;flex-shrink:0}

@@ -14,7 +14,15 @@ def replace(file, old, new):
 
 replace('src/pages/PackageDetails.jsx', "import React,", "import { AccountLink } from '../components/AccountLink';\nimport React,")
 replace('src/pages/PackageDetails.jsx', 'per person, twin sharing</p>', 'per person, twin sharing</p>\n            <AccountLink trip={pkg.name} />')
-replace('src/pages/PackageDetails.jsx', 'key={g + i}', 'aria-label={\x60View photo ${i+1}\x60} key={g + i}')
+details=Path('src/pages/PackageDetails.jsx')
+source=details.read_text()
+start=source.index('<div className="grid gap-3 md:grid-cols-[2fr_1fr]">')
+end=source.index('</section>',start)
+details.write_text(source[:start]+'<Gallery pkg={pkg} key={pkg.slug} />\n      '+source[end:])
+replace(details,"import React, { useState } from 'react';", "import React from 'react';\nimport {Gallery} from '../components/Gallery';")
+replace(details,'  const [active, setActive] = useState(0);','')
+replace(details,'btn-sun mt-6 w-full','btn-outline mt-3 w-full')
+replace(details,'className="btn-outline mt-3 w-full">Jump to enquiry form','className="rr-jump">View enquiry form')
 replace('src/pages/Listing.jsx', "q.toLowerCase()", "q.toLowerCase().replace(/beaches/g, 'beach')")
 replace('src/components/SearchBar.jsx', 'placeholder="Search Meghalaya, Ladakh, Bali, beaches…"', 'placeholder="Search destinations"')
 replace('src/components/Footer.jsx', '<li><Link to="/privacy-policy"', '<li><a href="https://raahi-routes.miteshjangid18.workers.dev/#bookings">My bookings</a></li><li><Link to="/privacy-policy"')
@@ -37,7 +45,7 @@ replace('tailwind.config.js',"'Fraunces', 'Georgia', 'serif'", "'Plus Jakarta Sa
 replace('tailwind.config.js',"'Manrope'", "'Plus Jakarta Sans'")
 html=Path('index.html')
 html.write_text(re.sub('https://fonts.googleapis.com/css2[^"]+', 'https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap', html.read_text()).replace('#1E4D2B','#0a0d0e'))
-for name in ['Logo','Navbar','Home']:
+for name in ['Logo','Navbar','Home','Gallery']:
     copyfile(here/(name+'.jsx'),Path('src/pages' if name=='Home' else 'src/components')/(name+'.jsx'))
 with Path('src/index.css').open('a') as css:
     for filename in ['night.css','details.css']:
