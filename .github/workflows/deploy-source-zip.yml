@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'Raahi-Routes-Complete-Source-Code.zip'
+      - 'site-links/**'
+      - '.github/workflows/deploy-source-zip.yml'
   workflow_dispatch:
 
 permissions:
@@ -30,6 +32,8 @@ jobs:
           rm -f src/pages/ProjectResources.jsx
           rm -rf public/downloads
           test -f package.json
+          cp ../../site-links/AccountLink.jsx src/components/
+          python3 ../../site-links/integrate.py
       - uses: actions/setup-node@v4
         with:
           node-version: 22
