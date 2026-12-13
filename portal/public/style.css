@@ -31,9 +31,9 @@ summary::-webkit-details-marker{display:none}
 small,.duration{display:flex;align-items:center;gap:12px;text-transform:uppercase;letter-spacing:2.6px;font-size:11px;font-weight:800;color:var(--lime)}
 small:before{content:"";height:2px;width:30px;background:currentColor}
 h1,h2,h3,p{margin:0}
-h1,h2,h3{font-size:clamp(34px,3.6vw,52px);letter-spacing:-.05em;line-height:1.12}
+h1,h2,h3{font-size:clamp(34px,3.6vw,52px);letter-spacing:-.038em;word-spacing:.045em;line-height:1.12}
 h3{font-size:24px;letter-spacing:-.03em}
-h1{font-size:clamp(56px,7.6vw,114px);margin:13px 0}
+h1{font-size:clamp(44px,7.6vw,114px);margin:13px 0}
 em{color:var(--lime);font:italic 400 1.16em/.96 var(--serif);letter-spacing:-.025em}
 p{color:var(--muted);margin:10px 0 20px}
 .hero p{color:#f2f3f4;font-size:18px}
@@ -69,7 +69,7 @@ article,aside,#authpanel,#content>form{padding:28px;border-radius:22px;backgroun
 #workspace,#authpanel{display:grid;grid-template-columns:270px minmax(0,1fr);gap:36px;margin:40px auto 70px;align-items:start;max-width:1200px}
 #authpanel{grid-template-columns:1fr 1fr;max-width:960px;overflow:hidden;padding:0;align-items:stretch;gap:0}
 .scenic,#login{padding:50px 38px}
-.scenic{background:linear-gradient(180deg,#070c10b5,transparent 66%,#070c1066),url(https://myth-ace.github.io/Raahi-Routes/images/bali-2.jpg) 60% center/cover}
+.scenic{background:linear-gradient(180deg,#070c10d6,#070c104a 48%,transparent 70%,#070c1066),url(https://myth-ace.github.io/Raahi-Routes/images/bali-2.jpg) 60% center/cover}
 .scenic h2{margin-top:25px}
 #login h2,#content form h2{font-size:32px}
 #google{width:100%;margin-top:25px;background:white;color:#13181c}
@@ -117,3 +117,8 @@ footer a{color:var(--muted)}
 @media(max-width:1000px){#cards{grid-template-columns:repeat(2,minmax(0,1fr))}header nav{order:3;width:100%;justify-content:space-between;padding-bottom:10px}header .row{padding-top:11px;gap:8px}#workspace{display:block;margin:20px auto}aside{padding:0;background:none;border:none}.identity{display:none}.menu{display:flex;overflow:auto}.menu a{flex:none;padding:12px}.heading h2,.person h2{font-size:30px}#authpanel{display:block;max-width:500px}.scenic{padding:28px}.scenic h2{display:none}}
 @media(max-width:640px){#cards,#cardsSaved{grid-template-columns:1fr}.card{min-height:352px}.logo{font-size:21px;gap:6px}.logo svg{width:36px}#avatar span:nth-child(2){display:none}header nav{gap:2px}nav a{font-size:clamp(11px,3.3vw,14px)}.hero{padding:62px 0}.hero p{font-size:16px}.quick{gap:5px;flex-wrap:wrap}.quick a{padding:5px 9px}#search{padding-left:14px}#search input{padding:10px}#search button{padding:12px;font-size:13px}article,#login,#content>form,.passport{padding:19px}.person{align-items:start;flex-direction:column}.progress{font-size:14px;padding:12px}.cover{width:calc(100% + 38px);margin:-19px -19px 20px}.choices a{gap:10px;padding-inline:3px}.heading a{font-size:14px}#routes{padding:32px 0}#authpanel{margin-top:22px}.booking h2{font-size:24px}footer{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.arrow{vertical-align:-3px;flex-shrink:0}
+#query{margin:0 0 18px;overflow-wrap:anywhere}
+#query a{margin-left:12px;font-size:14px}
+@media(max-width:480px){#search button .arrow{display:none}#search input::placeholder{font-size:12px}}

@@ -26,6 +26,7 @@ async function api(route,body){
 }
 const site='https://myth-ace.github.io/Raahi-Routes/'
 const paths={
+ down:'m6 9 6 6 6-6',
  profile:'M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21a8 7 0 0 1 16 0',
  bookings:'M3 6h18v15H3zM8 6V3h8v3M8 10v7m8-7v7',
  book:'M12 3v18M3 12h18',
@@ -50,10 +51,12 @@ const storage=()=> 'raahi:'+auth.currentUser.uid
 function prefs(){try{return JSON.parse(localStorage.getItem(storage()))||{}}catch{return {}}}
 function save(data){try{localStorage.setItem(storage(),JSON.stringify({...prefs(),...data}));return true}catch{info('Browser storage is unavailable. Please enable it to save changes.');return false}}
 function cards(items){
- return items.map(t=>'<article class="card"><img alt="" loading="lazy" src="'+photo(t)+'"><small>'+escape(t.type)+'</small><button data-save="'+t.key+'" aria-label="Save '+t.city+'" aria-pressed="'+(!!userReady&&!!prefs().saved?.includes(t.key))+'">'+icon('saved')+'</button><span class="duration">'+escape(t.name.match(/\d+ Days/i)?.[0])+'</span><h3>'+t.city+'</h3><p>'+escape(t.tag)+'</p><div class="row"><a href="'+site+'#/packages/'+t.slug+'">Itinerary ↗</a><a class="button" href="#book/'+t.key+'">Check dates</a></div></article>').join('')
+ return items.map(t=>'<article class="card"><img alt="" loading="lazy" src="'+photo(t)+'"><small>'+escape(t.type)+'</small><button data-save="'+t.key+'" aria-label="Save '+t.city+'" aria-pressed="'+(!!userReady&&!!prefs().saved?.includes(t.key))+'">'+icon('saved')+'</button><span class="duration">'+escape(t.name.match(/\d+ Days/i)?.[0])+'</span><h3>'+t.city+'</h3><p>'+escape(t.tag)+'</p><div class="row"><a href="'+site+'#/packages/'+t.slug+'">Itinerary <svg class="arrow" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a class="button" href="#book/'+t.key+'">Check dates</a></div></article>').join('')
 }
 let pendingKey='',userReady=false,ready=false,filter='All trips',query='',page='',selected='',pending='',bucket='All'
 function discover(){
+ el('query').hidden=!query
+ el('query').innerHTML=query?'Results for “'+escape(query)+'” <a href="#explore">Clear search</a>':''
  el('filters').innerHTML=['All trips','India','International','Adventure','Beach','Group Tour','Heritage','Nature & Leisure'].map(x=>'<button aria-pressed="'+(filter===x)+'">'+x+'</button>').join('')
  const results=trips.filter(t=>(filter==='All trips'||[t.type,t.region].includes(filter))&&query.toLowerCase().split(/\s+/).every(word=>Object.values(t).join(' ').toLowerCase().includes(word.replace(/^beaches$/,'beach'))))
  el('cards').innerHTML=cards(results)||'<article>No matching trips. <a href="#explore">Clear search</a></article>'
@@ -103,19 +106,19 @@ function route(){
 window.onhashchange=route
 function draw(){
  const u=auth.currentUser,p=prefs(),name=escape(field()),email=escape(u.email)
- el('avatar').innerHTML=face()+'<span>Hi, '+escape(field().split(' ')[0])+'</span>⌄'
+ el('avatar').innerHTML=face()+'<span>Hi, '+escape(field().split(' ')[0])+'</span>'+icon('down')
  const nav=Object.entries(links).map(([k,v])=>'<a href="#'+k+'" class="'+(page===k?'current':'')+'">'+icon(k)+v+'</a>').join('')
  el('sidebar').innerHTML='<div class="identity">'+face()+'<strong>'+name+'</strong>'+email+'</div><div class="menu">'+nav+'</div>'
  el('workspace').className=page
  const bookings=state?.bookings||[]
  const tickets=bookings.flatMap(b=>b.cases.map(c=>({...c,booking:b.ref})))
- const header='<div class="row heading"><h2>'+links[page]+'</h2><a href="#explore">Explore trips ↗</a></div>'
+ const header='<div class="row heading"><h2>'+links[page]+'</h2><a href="#explore">Explore trips <svg class="arrow" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></a></div>'
  const help='<a class="button" href="#bookings">Get help with a booking</a>'
  const faq='<article><h3>Frequently asked questions</h3>'+[
  ['Do pending requests hold seats?','Seats are reserved when the team confirms your booking.'],
  ['How do I reschedule or request a refund?','Open My Bookings, choose Get support under your trip and select the relevant issue. Our team will review your request.'],
  ['Where can I see an update?','Refresh this page to see the latest ticket status. You can also check the ticket under its booking.']
- ].map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')+'<a href="'+site+'#/contact">Contact the travel team ↗</a></article>'
+ ].map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')+'<a href="'+site+'#/contact">Contact the travel team <svg class="arrow" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></a></article>'
  if(page==='profile'){
   const n=Number(!!u.displayName)+Number(!!p.style)
   content.innerHTML='<article class="passport"><div class="person">'+face()+'<div><h2>Hi, '+name+'</h2>'+email+'</div></div><a class="progress" href="#settings">Complete your travel profile <span>'+n+'/2 &nbsp; ›</span><progress max="2" value="'+n+'"></progress></a></article><article class="choices">'+Object.entries({bookings:'Check upcoming and past journeys',saved:'Revisit your shortlist on this device',support:'Track support tickets and find answers',payments:'Payment guidance and refund requests',settings:'Edit your name and travel preferences'}).map(([k,s])=>'<a href="#'+k+'">'+icon(k)+'<div>'+links[k]+'<p>'+s+'</p></div>›</a>').join('')+'</article>'
@@ -127,7 +130,7 @@ function draw(){
   return
  }
  if(page==='saved'){content.innerHTML=header+'<p>Saved on this browser</p><div id="cardsSaved">'+(cards(trips.filter(t=>p.saved?.includes(t.key)))||'<article>Use the bookmark on an <a href="#explore">explore card</a> to save a trip.</article>')+'</div>';return}
- if(page==='quote'){content.innerHTML=header+'<article><h3>Need a personalised quote?</h3><p>Choose a package and send an enquiry. Your travel advisor will follow up directly. Quotes are shared outside the portal.</p><a class="button" href="'+site+'#/packages">Browse packages ↗</a></article>';return}
+ if(page==='quote'){content.innerHTML=header+'<article><h3>Need a personalised quote?</h3><p>Choose a package and send an enquiry. Your travel advisor will follow up directly. Quotes are shared outside the portal.</p><a class="button" href="'+site+'#/packages">Browse packages <svg class="arrow" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></a></article>';return}
  if(!state){content.innerHTML=header+'<article>Loading your trips… <a href="'+escape(location.href)+'">Reload</a></article>'+(page==='support'?faq:'');return}
  if(state.warnings?.length)notice.textContent='Some trip data is unavailable. '+state.warnings.join(', ')
  if(page==='support'||page==='payments'){
@@ -135,7 +138,7 @@ function draw(){
  content.innerHTML=header+'<article><h3>'+(payment?'Refund requests':'My support tickets')+'</h3>'+(payment?'<p>Your advisor confirms the final fare before payment. Online payment and transaction history are unavailable here.</p>':'')+(tickets.filter(t=>!payment||/refund/i.test(t.issue)).map(t=>'<div class="row ticket"><span>'+escape(t.booking)+' · #'+escape(t.ref)+'<br>'+escape(t.issue)+'</span><b>'+escape(t.status)+'</b></div>').join('')||'<p>No visible requests.</p>')+help+'</article>'+faq
  return
  }
- if(page==='passengers'){content.innerHTML=header+'<article><h3>Travel parties</h3><p>Traveller counts by booking. Individual passenger names are collected separately.</p>'+bookings.map(b=>'<div class="row ticket">'+escape(b.ref)+' · '+escape(b.title)+'<b>'+b.count+' total</b></div>').join('')+'<a href="#bookings">View bookings →</a></article>';return}
+ if(page==='passengers'){content.innerHTML=header+'<article><h3>Travel parties</h3><p>Traveller counts by booking. Individual passenger names are collected separately.</p>'+bookings.map(b=>'<div class="row ticket">'+escape(b.ref)+' · '+escape(b.title)+'<b>'+b.count+' total</b></div>').join('')+'<a href="#bookings">View bookings <svg class="arrow" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></a></article>';return}
  render(page==='book')
  content.insertAdjacentHTML('afterbegin',header)
 }
@@ -173,7 +176,7 @@ function render(book=false){
     b.cases.map(c=>'<div class="row ticket"><span>Case #'+escape(c.ref)+' · '+escape(c.issue)+'</span><b>'+escape(c.status)+'</b></div>').join('')+
     '<details><summary>Get support for this booking</summary><form><input type="hidden" name="id" value="'+escape(b.id)+'"><label>Issue category<select name="issue" required><option value="">Choose a category</option>'+
     options.map(s=>'<option>'+escape(s)+'</option>').join('')+'</select></label><label>How can we help?<textarea name="details" required rows="4" maxlength="4000" placeholder="Leave out passwords and payment details."></textarea></label><button>Create support case</button></form></details></article>').join('')||
-    '<article class="empty"><h2>No trips in this view</h2><p><a href="#book">See upcoming departures →</a></p></article>'
+    '<article class="empty"><h2>No trips in this view</h2><p><a href="#book">See upcoming departures <svg class="arrow" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></a></p></article>'
 }
 async function refresh(book,message){
   state=await api('me')
@@ -238,7 +241,7 @@ async function enter(user){
   userReady=true
   el('signin').hidden=true
   el('account').hidden=false
-  el('avatar').innerHTML=face()+'⌄'
+  el('avatar').innerHTML=face()+icon('down')
   if(page==='login')history.replaceState(null,'',location.search+'#'+(pending||'explore'))
   if(pendingKey)save({saved:[...new Set([...(prefs().saved||[]),pendingKey])]})
   route()
