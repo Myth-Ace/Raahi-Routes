@@ -1,6 +1,7 @@
+import trips from './trips.js'
 import {config} from './config.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'
-import {getAuth,setPersistence,browserSessionPersistence,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'
+import {getAuth,updateProfile,setPersistence,browserSessionPersistence,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'
 const auth=getAuth(initializeApp(config))
 const el=id=>document.getElementById(id)
 const content=el('content'),notice=el('notice')
@@ -23,18 +24,128 @@ async function api(route,body){
   }
   return res.json()
 }
+const site='https://myth-ace.github.io/Raahi-Routes/'
+const paths={
+ profile:'M12 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M4 21a8 7 0 0 1 16 0',
+ bookings:'M3 6h18v15H3zM8 6V3h8v3M8 10v7m8-7v7',
+ book:'M12 3v18M3 12h18',
+ support:'M3 16v-5a9 9 0 0 1 18 0v5h-4v-6h4m-18 0h4v6H3m18 0q0 5-9 5',
+ settings:'M3 7h18M3 17h18M7 4v6m10 4v6',
+ saved:'M5 3h14v18l-7-5-7 5z',
+ payments:'M2 5h20v14H2zM2 10h20M6 15h3',
+ quote:'M4 3h16v18H4zM8 8h8M8 12h8M8 16h4',
+ passengers:'M3 20a6 6 0 0 1 12 0M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M16 5q6 3 0 6m1 4q4 0 4 5',
+ logout:'M10 3H3v18h7M8 12h13l-5-5m5 5-5 5'
+}
+const icon=k=>'<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="'+paths[k]+'"/></svg>'
+const links={profile:'My Profile',bookings:'My Bookings',book:'Book a trip',saved:'Saved trips',quote:'My Quotations',payments:'Payments & Refunds',passengers:'My Passengers',support:'Support & FAQs',settings:'My Account'}
+for(const item of el('drop').children)item.insertAdjacentHTML('afterbegin',icon(item.hash?.slice(1)||'logout'))
+const photo=t=>site+'images/'+t.key+'-1.jpg'
+const field=()=>auth.currentUser.displayName||auth.currentUser.email.split('@')[0]
+const face=()=>{
+ const url=auth.currentUser.photoURL||''
+ return '<span class="face">'+(/^https:\/\/lh3\.googleusercontent\.com\//.test(url)?'<img referrerpolicy="no-referrer" alt="" src="'+escape(url)+'">':escape(field().slice(0,1).toUpperCase()))+'</span>'
+}
+const storage=()=> 'raahi:'+auth.currentUser.uid
+function prefs(){try{return JSON.parse(localStorage.getItem(storage()))||{}}catch{return {}}}
+function save(data){try{localStorage.setItem(storage(),JSON.stringify({...prefs(),...data}));return true}catch{info('Browser storage is unavailable. Please enable it to save changes.');return false}}
+function cards(items){
+ return items.map(t=>'<article class="card"><img alt="" loading="lazy" src="'+photo(t)+'"><small>'+escape(t.type)+'</small><button data-save="'+t.key+'" aria-label="Save '+t.city+'" aria-pressed="'+(!!userReady&&!!prefs().saved?.includes(t.key))+'">'+icon('saved')+'</button><h3>'+t.city+'</h3><p>'+escape(t.tag)+'</p><div class="row"><a href="'+site+'#/packages/'+t.slug+'">Itinerary ↗</a><a class="button" href="#book/'+t.key+'">Check dates</a></div></article>').join('')
+}
+let pendingKey='',userReady=false,ready=false,filter='All trips',query='',page='',selected='',pending='',bucket='All'
+function discover(){
+ el('filters').innerHTML=['All trips','India','International','Adventure','Beach','Group Tour','Heritage','Nature & Leisure'].map(x=>'<button aria-pressed="'+(filter===x)+'">'+x+'</button>').join('')
+ const results=trips.filter(t=>(filter==='All trips'||[t.type,t.region].includes(filter))&&query.toLowerCase().split(/\s+/).every(word=>Object.values(t).join(' ').toLowerCase().includes(word.replace(/^beaches$/,'beach'))))
+ el('cards').innerHTML=cards(results)||'<article>No matching trips. <a href="#explore">Clear search</a></article>'
+}
+el('filters').onclick=e=>{if(e.target.matches('button')){filter=e.target.textContent;discover()}}
+function go(x){if(location.hash==='#'+x)route();else location.hash=x}
+el('search').onsubmit=e=>{e.preventDefault();go('find/'+encodeURIComponent(e.target.elements[0].value.trim()))}
+document.addEventListener('click',e=>{
+ if(!el('account').contains(e.target)||e.target.closest('#drop'))el('account').open=false
+ const key=e.target.closest('[data-save]')?.dataset.save
+ if(!key)return
+ if(!userReady){pending='saved';pendingKey=key;go('login');return}
+ const saved=new Set(prefs().saved||[])
+ if(saved.has(key))saved.delete(key);else saved.add(key)
+ if(save({saved:[...saved]})){if(page==='saved')draw();else discover()}
+})
+document.onkeydown=e=>{if(e.key==='Escape')el('account').open=false}
+function route(){
+ const [dest,arg]=location.hash.slice(1).split('/')
+ page=dest|| (location.search.includes('trip=')?'book':'explore')
+ selected=trips.find(t=>t.key===arg)?.name||(!dest?new URLSearchParams(location.search).get('trip'):'')
+ const home=['explore','find'].includes(page)
+ el('explore').hidden=!home
+ el('authpanel').hidden=home||userReady||!ready
+ el('workspace').hidden=home||!userReady
+ notice.textContent=''
+ document.title=(links[page]|| (home?'Explore':'Sign in'))+' · Raahi Routes'
+ window.scrollTo(0,0)
+ if(home){
+   query=''
+   if(page==='find')try{query=decodeURIComponent(arg||'')}catch{}
+   filter='All trips'
+   el('search').elements[0].value=query
+   discover()
+   if(page==='find')el('routes').scrollIntoView()
+   return
+ }
+ if(!ready){notice.textContent='Connecting…';return}
+ if(!userReady){if(pendingKey)notice.textContent='Log in to save this trip.';if(page!=='login')pending=location.hash.slice(1)||'book';return}
+ if(!Object.hasOwn(links,page)){go('profile');return}
+ draw()
+}
+window.onhashchange=route
+function draw(){
+ const u=auth.currentUser,p=prefs(),name=escape(field()),email=escape(u.email)
+ el('avatar').innerHTML=face()+'<span>Hi, '+escape(field().split(' ')[0])+'</span>⌄'
+ const nav=Object.entries(links).map(([k,v])=>'<a href="#'+k+'" class="'+(page===k?'current':'')+'">'+icon(k)+v+'</a>').join('')
+ el('sidebar').innerHTML='<div class="identity">'+face()+'<strong>'+name+'</strong>'+email+'</div><div class="menu">'+nav+'</div>'
+ el('workspace').className=page
+ const bookings=state?.bookings||[]
+ const tickets=bookings.flatMap(b=>b.cases.map(c=>({...c,booking:b.ref})))
+ const header='<div class="row heading"><h2>'+links[page]+'</h2><a href="#explore">Explore trips ↗</a></div>'
+ const help='<a class="button" href="#bookings">Get help with a booking</a>'
+ const faq='<article><h3>Frequently asked questions</h3>'+[
+ ['Do pending requests hold seats?','Seats are reserved when the team confirms your booking.'],
+ ['How do I reschedule or request a refund?','Open My Bookings, choose Get support under your trip and select the relevant issue. Our team will review your request.'],
+ ['Where can I see an update?','Refresh this page to see the latest ticket status. You can also check the ticket under its booking.']
+ ].map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')+'<a href="'+site+'#/contact">Contact the travel team ↗</a></article>'
+ if(page==='profile'){
+  const n=Number(!!u.displayName)+Number(!!p.style)
+  content.innerHTML='<article class="passport"><div class="person">'+face()+'<div><h2>Hi, '+name+'</h2>'+email+'</div></div><a class="progress" href="#settings">Complete your travel profile <span>'+n+'/2 &nbsp; ›</span><progress max="2" value="'+n+'"></progress></a></article><article class="choices">'+Object.entries({bookings:'Check upcoming and past journeys',saved:'Revisit your shortlist on this device',support:'Track support tickets and find answers',payments:'Payment guidance and refund requests',settings:'Edit your name and travel preferences'}).map(([k,s])=>'<a href="#'+k+'">'+icon(k)+'<div>'+links[k]+'<p>'+s+'</p></div>›</a>').join('')+'</article>'
+  return
+ }
+ if(page==='settings'){
+  content.innerHTML=header+'<article><form id="edit"><label>Full name<input name="display" maxlength="80" required value="'+escape(u.displayName)+'"></label><label>Verified email<input readonly value="'+email+'"></label><label>Favourite travel style<select name="style"><option value="">Choose a style</option>'+['Group Tour','Adventure','Beach','Heritage','Nature & Leisure','International'].map(s=>'<option>'+s+'</option>').join('')+'</select></label><p>Your display name is saved to your sign-in account. Preferences and saved trips stay in this browser.</p><button>Save profile</button></form></article>'
+  el('edit').elements.style.value=p.style||''
+  return
+ }
+ if(page==='saved'){content.innerHTML=header+'<p>Saved on this browser</p><div id="cardsSaved">'+(cards(trips.filter(t=>p.saved?.includes(t.key)))||'<article>Use the bookmark on an <a href="#explore">explore card</a> to save a trip.</article>')+'</div>';return}
+ if(page==='quote'){content.innerHTML=header+'<article><h3>Need a personalised quote?</h3><p>Choose a package and send an enquiry. Your travel advisor will follow up directly. Quotes are shared outside the portal.</p><a class="button" href="'+site+'#/packages">Browse packages ↗</a></article>';return}
+ if(!state){content.innerHTML=header+'<article>Loading your trips… <a href="'+escape(location.href)+'">Reload</a></article>'+(page==='support'?faq:'');return}
+ if(state.warnings?.length)notice.textContent='Some trip data is unavailable. '+state.warnings.join(', ')
+ if(page==='support'||page==='payments'){
+ const payment=page==='payments'
+ content.innerHTML=header+'<article><h3>'+(payment?'Refund requests':'My support tickets')+'</h3>'+(payment?'<p>Your advisor confirms the final fare before payment. Online payment and transaction history are unavailable here.</p>':'')+(tickets.filter(t=>!payment||/refund/i.test(t.issue)).map(t=>'<div class="row ticket"><span>'+escape(t.booking)+' · #'+escape(t.ref)+'<br>'+escape(t.issue)+'</span><b>'+escape(t.status)+'</b></div>').join('')||'<p>No visible requests.</p>')+help+'</article>'+faq
+ return
+ }
+ if(page==='passengers'){content.innerHTML=header+'<article><h3>Travel parties</h3><p>Traveller counts by booking. Individual passenger names are collected separately.</p>'+bookings.map(b=>'<div class="row ticket">'+escape(b.ref)+' · '+escape(b.title)+'<b>'+b.count+' total</b></div>').join('')+'<a href="#bookings">View bookings →</a></article>';return}
+ render(page==='book')
+ content.insertAdjacentHTML('afterbegin',header)
+}
+route()
 function render(book=false){
-  el('mine').setAttribute('aria-pressed',String(!book))
-  el('newTrip').setAttribute('aria-pressed',String(book))
   const {departures,bookings,options}=state
-  const trip=new URLSearchParams(location.search).get('trip')
+  const trip=selected
   const issue=state.warnings?.find(s=>s.startsWith(book?'DEPARTURES_':'BOOKINGS_'))
   if(issue){content.textContent='Unable to load this section. Refresh to retry.';return}
   if(book){
     if(!state.travelTypes?.length){content.textContent='Travel types are unavailable. Please contact support before booking.';return}
     const list=departures.filter(d=>trip && d.title===trip)
-    const available=list.length?list:departures
-    content.innerHTML=!available.length?'<article>No open departures right now. Check back soon.</article>':
+    const available=trip?list:departures
+    content.innerHTML=!available.length?'<article>No open departures for this selection. <a href="#book">See all departures</a> or <a href="https://myth-ace.github.io/Raahi-Routes/#/contact">contact us</a>.</article>':
       '<form><h2>Request a booking</h2><p>We’ll confirm availability and the final fare before payment. A pending request does not reserve seats.</p>'+
       (trip&&!list.length?'<p>No open dates for this package. Other trips are listed below.</p>':'')+
       '<label>Trip and departure<select required name="id"><option value="">Choose a departure</option>'+
@@ -44,25 +155,39 @@ function render(book=false){
       '</select></label><label>Full name<input name="fullName" autocomplete="name" required maxlength="80"></label><label>Travellers<input name="count" type="number" min="1" required value="1"></label><button>Request booking</button></form>'
     const select=content.querySelector('select')
     if(select) select.onchange=()=>{content.querySelector('[name=count]').max=available.find(d=>d.id===select.value)?.seats||''}
+    if(select){
+      if(available.length===1&&available[0].price>=1){select.value=available[0].id;select.onchange()}
+      content.querySelector('[name=fullName]').value=auth.currentUser.displayName||''
+    }
     return
   }
-  content.innerHTML=bookings.map(b=>'<article><div class="row"><span>Booking '+escape(b.ref)+'</span><b>'+escape(b.status)+'</b></div><h2>'+escape(b.title)+'</h2>'+date(b.date)+' · '+b.count+' traveller'+(b.count===1?'':'s')+
+  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'})
+  const category=b=>/cancel/i.test(b.status)?'Cancelled':b.date&&b.date<today?'Past':'Upcoming'
+  content.innerHTML='<div id="bucket" class="tabs">'+['All','Upcoming','Past','Cancelled'].map(x=>'<button aria-pressed="'+(x===bucket)+'">'+x+'</button>').join('')+'</div><div id="results"></div>'
+  el('bucket').onclick=e=>{if(e.target.matches('button')){bucket=e.target.textContent;draw()}}
+  el('results').innerHTML=bookings.filter(b=>bucket==='All'||category(b)===bucket).map(b=>'<article class="booking"><img class="cover" alt="" src="'+(trips.find(t=>t.name===b.title)?photo(trips.find(t=>t.name===b.title)):'/hero.jpg')+'"><div class="row"><span>Booking '+escape(b.ref)+'</span><b>'+escape(b.status)+'</b></div><h2>'+escape(b.title)+'</h2>'+date(b.date)+' · '+b.count+' traveller'+(b.count===1?'':'s')+
     b.cases.map(c=>'<div class="row ticket"><span>Case #'+escape(c.ref)+' · '+escape(c.issue)+'</span><b>'+escape(c.status)+'</b></div>').join('')+
     '<details><summary>Get support for this booking</summary><form><input type="hidden" name="id" value="'+escape(b.id)+'"><label>Issue category<select name="issue" required><option value="">Choose a category</option>'+
     options.map(s=>'<option>'+escape(s)+'</option>').join('')+'</select></label><label>How can we help?<textarea name="details" required rows="4" maxlength="4000" placeholder="Leave out passwords and payment details."></textarea></label><button>Create support case</button></form></details></article>').join('')||
-    '<article><h2>No bookings yet</h2><p>Choose Book a trip to see upcoming departures.</p></article>'
+    '<article><h2>No bookings in this view</h2><p><a href="#book">See upcoming departures →</a></p></article>'
 }
 async function refresh(book,message){
   state=await api('me')
-  el('email').textContent=state.email
-  render(book)
-  notice.textContent=[message,state.warnings?.length?'Some trip data is unavailable. Support code: '+state.warnings.join(', '):''].filter(Boolean).join(' ')
+  if(!book){history.replaceState(null,'','/#bookings');bucket='All';route()}else route()
+  notice.textContent=[message,notice.textContent].filter(Boolean).join(' ')
 }
-el('mine').onclick=()=>{if(!busy&&state)render()}
-el('newTrip').onclick=()=>{if(!busy&&state)render(true)}
 content.onsubmit=async event=>{
   event.preventDefault()
   if(busy)return
+  if(event.target.id==='edit'){
+    const fields=event.target.elements
+    const displayName=fields.display.value.trim(),style=fields.style.value
+    if(!displayName)return info('Please enter your name.')
+    return attempt(async()=>{
+      await updateProfile(auth.currentUser,{displayName})
+      if(save({style})){draw();info('Profile updated.')}
+    })
+  }
   busy=true
   const form=event.target,button=form.querySelector('button')
   button.disabled=true
@@ -72,7 +197,7 @@ content.onsubmit=async event=>{
   try{
     await api(data.issue?'support':'book',data)
     form.remove()
-    history.replaceState(null,'','/')
+    history.replaceState(null,'','/#bookings')
     if(data.issue){
       const saved='Support case created. Tracking is currently unavailable. Refresh My bookings later. Please do not submit again.'
       try{
@@ -97,20 +222,24 @@ async function attempt(action){
   }finally{busy=false}
 }
 async function enter(user){
-  if(!user){login.hidden=false;notice.textContent='';return}
+  ready=true
+  if(!user){route();return}
   if(!user.emailVerified){
     try{await sendEmailVerification(user)}
-    finally{await signOut(auth);login.hidden=false;password.value=''}
+    finally{await signOut(auth);login.hidden=false;password.value='';route()}
     info('Check your inbox for the verification link, then sign in again.')
     return
   }
-  login.hidden=true
   password.value=''
-  el('logout').hidden=false
-  el('email').textContent=user.email
-  notice.textContent='Loading your trips…'
-  await refresh(location.search.includes('trip='),'')
-  el('tabs').hidden=false
+  userReady=true
+  el('signin').hidden=true
+  el('account').hidden=false
+  el('avatar').innerHTML=face()+'⌄'
+  if(page==='login')history.replaceState(null,'',location.search+'#'+(pending||'explore'))
+  if(pendingKey)save({saved:[...new Set([...(prefs().saved||[]),pendingKey])]})
+  route()
+  try{state=await api('me');if(!['explore','find','settings'].includes(page))draw()}
+  catch(e){info(e.message);if(!el('workspace').hidden&&!state&&content.textContent.includes('Loading your trips'))content.innerHTML='<article>Could not load trips. <a href="'+escape(location.href)+'" >Reload</a></article>'}
 }
 login.onsubmit=e=>{
   e.preventDefault()
@@ -123,5 +252,5 @@ el('reset').onclick=()=>attempt(async()=>{
   await sendPasswordResetEmail(auth,address.value.trim())
   info('If your email is registered, check your inbox for a reset link.')
 })
-el('logout').onclick=async()=>{content.replaceChildren();await signOut(auth);location.replace('/')}
+el('logout').onclick=()=>attempt(async()=>{await signOut(auth);state=null;document.body.replaceChildren();location.replace('/')})
 attempt(async()=>{await setPersistence(auth,browserSessionPersistence);await auth.authStateReady();await enter(auth.currentUser)})
