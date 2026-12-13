@@ -120,6 +120,7 @@ export async function salesforce(env) {
     return result.json().catch(()=>unavailable('API_FORMAT'))
   }
   return {query: async q=>(await call('query?q='+encodeURIComponent(q))).records,create:(type,data)=>call('sobjects/'+type,data),
+    canLinkContact:async()=> (await call("sobjects/Case/describe")).fields.some(f=>f.name==="ContactId" && f.createable),
     getTypes:async()=>{
       const meta=await call('sobjects/Booking__c/describe')
       const field=meta.fields.find(f=>f.name==='Travel_Type__c')
@@ -133,7 +134,7 @@ export async function salesforce(env) {
       {method:'POST',url:'/services/data/v64.0/sobjects/Booking__c',referenceId:'booking',body:{...booking,Contact__c:'@{customer.id}'}}
     ]})}
 }
-export async function handle(path,data,{email,ownerKey},env,{query,create,createPair,getTypes}){
+export async function handle(path,data,{email,ownerKey},env,{query,create,createPair,getTypes,canLinkContact}){
   const date=env.DATE_FIELD?.trim()||'Start_Date__c',seats=env.SEATS_FIELD?.trim()||'Available_Seats__c'
   if(![date,seats].every(k=>/^[A-Za-z][A-Za-z0-9_]*__c$/.test(k)))unavailable('FIELD_CONFIG')
   check(/^[a-f0-9]{64}$/.test(ownerKey),403)
@@ -210,11 +211,12 @@ export async function handle(path,data,{email,ownerKey},env,{query,create,create
   check(path==='/api/support')
   const group=Object.keys(categories).find(k=>categories[k].includes(data.issue))
   check(group && typeof data.details==='string' && data.details.trim() && data.details.length<=4000)
-  const [booking]=await query("SELECT Id FROM Booking__c WHERE "+owner+" AND Id = '"+data.id+"' LIMIT 1")
+  const [booking]=await query("SELECT Id,Contact__c FROM Booking__c WHERE "+owner+" AND Id = '"+data.id+"' LIMIT 1")
   check(booking,404)
   const [type]=await query("SELECT Id FROM RecordType WHERE SobjectType='Case' AND IsActive=TRUE AND DeveloperName='"+group+"' LIMIT 1")
   if(!type) unavailable('CASE_TYPE')
-  await create('Case',{Booking__c:booking.Id,RecordTypeId:type.Id,Origin:'Web',Status:'New',SuppliedEmail:email,
+  const link=validId(booking.Contact__c) && await canLinkContact().catch(()=>false)
+  await create('Case',{Booking__c:booking.Id,...(link?{ContactId:booking.Contact__c}:{}),RecordTypeId:type.Id,Origin:'Web',Status:'New',SuppliedEmail:email,
     Subject:data.issue+' — traveller portal',Issue_Category__c:data.issue,Description:data.details.trim(),Portal_Request__c:data.key})
   return {ok:true}
 }

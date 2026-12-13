@@ -152,3 +152,13 @@ console.log('Booking reconciliation checks passed')
 assert.equal(writes[0][1].Travel_Type__c,'TEST')
 for(const travelType of [undefined,'','OLD'])await assert.rejects(run('book',{count:1,travelType}),e=>e.status===400)
 console.log('Travel type checks passed')
+
+for(const allowed of [true,false]){
+ const contact='003000000000001'
+ await handle('/api/support',{id,key,...issue,ContactId:'003000000000002'},{email,ownerKey:'a'.repeat(64)},env,{
+  query:async q=>q.includes('FROM Booking__c')?[{Id:id,Contact__c:contact}]:db.query(q),
+  canLinkContact:async()=>allowed,
+  create:async(type,body)=>{assert.equal(body.ContactId,allowed?contact:undefined);assert.equal(body.Booking__c,id)}
+ })
+}
+console.log('Case contact mapping passed')
