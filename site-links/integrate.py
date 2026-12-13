@@ -1,15 +1,44 @@
+"""Apply the traveller interface to the freshly unpacked Vite sources."""
 from pathlib import Path
+from shutil import copyfile
+import re
 
-def insert(path, marker, tag):
-    file = Path(path)
-    source = file.read_text()
-    if source.count(marker) != 1 or 'AccountLink' in source:
-        raise RuntimeError(f'Review portal link placement in {path}')
-    file.write_text("import { AccountLink } from '../components/AccountLink';\n" + source.replace(marker, marker + '\n' + tag))
+here = Path(__file__).resolve().parent
 
-insert('src/components/Navbar.jsx', '        <div className="flex items-center gap-2">', '          <AccountLink />')
-insert('src/pages/PackageDetails.jsx', '            <p className="text-sm text-navy/60">per person, twin sharing</p>', '            <AccountLink trip={pkg.name} />')
-home = Path('src/pages/Home.jsx')
-text = home.read_text().replace('Your Next Adventure Starts Here', 'Where to <em className="font-serif text-sun-light">next?</em>').replace('Discover More. Travel Beyond.', 'Raahi Routes · Travel collection')
-text = text.replace('<Link to="/packages" className="btn-sun" data-testid="hero-explore-button">Explore Packages <ArrowRight className="h-4 w-4" /></Link>', '<a href="https://raahi-routes.miteshjangid18.workers.dev/" className="btn-sun" data-testid="hero-explore-button">Explore trips <ArrowRight className="h-4 w-4" /></a>')
-home.write_text(text)
+def replace(file, old, new):
+    path = Path(file)
+    source = path.read_text()
+    if source.count(old) != 1:
+        raise RuntimeError(f'Check integration point in {path}: {old}')
+    path.write_text(source.replace(old, new))
+
+replace('src/pages/PackageDetails.jsx', "import React,", "import { AccountLink } from '../components/AccountLink';\nimport React,")
+replace('src/pages/PackageDetails.jsx', 'per person, twin sharing</p>', 'per person, twin sharing</p>\n            <AccountLink trip={pkg.name} />')
+replace('src/pages/PackageDetails.jsx', 'key={g + i}', 'aria-label={\x60View photo ${i+1}\x60} key={g + i}')
+replace('src/pages/Listing.jsx', "q.toLowerCase()", "q.toLowerCase().replace(/beaches/g, 'beach')")
+replace('src/components/SearchBar.jsx', 'placeholder="Search Meghalaya, Ladakh, Bali, beaches…"', 'placeholder="Search destinations"')
+replace('src/components/Footer.jsx', '<li><Link to="/privacy-policy"', '<li><a href="https://raahi-routes.miteshjangid18.workers.dev/#bookings">My bookings</a></li><li><Link to="/privacy-policy"')
+for path in [Path('src/pages/Contact.jsx'),Path('src/components/Footer.jsx')]:
+    text = path.read_text()
+    text = re.sub(r'^.*\[(Phone number|Office address|Business hours)\].*$', '', text, flags=re.M)
+    text = re.sub(r'<div className="mt-5 flex gap-3">.*?</div>', '', text, flags=re.S)
+    path.write_text(text)
+
+# Keep the Web-to-Lead field names and routing unchanged.
+for path in Path('src').rglob('*.jsx'):
+    text = path.read_text()
+    for old,new in [('text-navy','text-white'),('border-navy','border-white'),('divide-navy','divide-white'),('bg-navy/5','bg-white/5'),('bg-white/95','bg-surface/95'),('bg-white ', 'bg-surface '),('bg-white"', 'bg-surface"'),('text-forest','text-accent'),('text-sun-light','text-accent'),('text-sun','text-accent'),('text-red-600','text-red-300')]:
+        text=text.replace(old,new)
+    path.write_text(text)
+replace('tailwind.config.js', 'colors: {', "colors: { surface: '#15191b', accent: '#cbfa70',")
+for old,new in [('#1E4D2B','#324524'),('#143620','#435d31'),('#E7F0E8','#233023'),('#FDF0E4','#233023'),('#0B1B2E','#0a0d0e'),('#FAF7F1','#0a0d0e'),('#CF5410','#cbfa70'),('#F59E4B','#cbfa70')]:
+    replace('tailwind.config.js',old,new)
+replace('tailwind.config.js',"'Fraunces', 'Georgia', 'serif'", "'Plus Jakarta Sans', 'system-ui', 'sans-serif'")
+replace('tailwind.config.js',"'Manrope'", "'Plus Jakarta Sans'")
+html=Path('index.html')
+html.write_text(re.sub('https://fonts.googleapis.com/css2[^"]+', 'https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap', html.read_text()).replace('#1E4D2B','#0a0d0e'))
+for name in ['Logo','Navbar','Home']:
+    copyfile(here/(name+'.jsx'),Path('src/pages' if name=='Home' else 'src/components')/(name+'.jsx'))
+with Path('src/index.css').open('a') as css:
+    for filename in ['night.css','details.css']:
+        css.write('\n'+(here/filename).read_text())

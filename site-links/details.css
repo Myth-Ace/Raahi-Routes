@@ -1,0 +1,38 @@
+body .card,body .bg-surface{background:var(--surface);color:var(--white);border:1px solid var(--edge);box-shadow:none}
+body .card{border-radius:20px}
+body .btn-sun,body .btn-forest{background:var(--lime);color:#131908;box-shadow:none;border-radius:13px;letter-spacing:-.01em}
+body .btn-sun:hover,body .btn-forest:hover{background:#defca6}
+body .btn-outline{border-radius:13px;border:1px solid #ffffff35;color:var(--white)}
+body .btn-outline:hover{background:#ffffff0d}
+body .eyebrow{color:var(--lime);font-size:11px;font-weight:700}
+body .field{color:white;background:#0f1315;border-color:#ffffff2b;min-height:48px}
+body .field:focus{outline:1px solid var(--lime);outline-offset:0}
+body .field::placeholder,body input[type=search]::placeholder,body [data-testid=listing-search-input]::placeholder{color:#9ca4a6}
+body .field-label{color:#c9d0d2;text-transform:none;font-size:13px;letter-spacing:0}
+body .badge-sample{color:var(--muted);letter-spacing:.06em;background:#ffffff0b}
+body .text-white\/60,body .text-white\/65,body .text-white\/70{color:var(--muted)}
+body .bg-forest.text-white{background:var(--lime);color:var(--bg)}
+body [data-testid=listing-search-form]{border-radius:17px}
+body [data-testid=category-filters] button,body [data-testid=region-filters] button{white-space:nowrap}
+body [data-testid=category-filters]{gap:8px}
+body [data-testid=package-itinerary] ol{border-color:#cbfa7066}
+body [data-testid=package-itinerary] h3{letter-spacing:-.02em}
+body [data-testid=package-gallery] button{--tw-ring-offset-color:var(--bg)}
+body [data-testid=package-gallery] img{border-radius:18px}
+body [data-testid=site-footer]{border-top:1px solid var(--edge)}
+body [data-testid=site-footer] h4{letter-spacing:.12em}
+body [data-testid=site-footer] a:hover{color:var(--lime)}
+body [data-testid=mobile-enquire-bar]{background:#0a0d0ef0}
+body:has(.rr-hero) [data-testid=mobile-enquire-bar]{display:none}
+body [data-testid=package-price]{color:var(--lime)}
+body [data-testid=package-price]+p{margin-top:4px}
+body [data-testid=package-card-price]{color:white}
+body [data-testid=package-name]{letter-spacing:-.04em}
+body [data-testid=package-gallery]+div>div,body [data-testid=contact-enquiry],.rr-enquire>*{min-width:0;overflow-wrap:anywhere}
+@media(max-width:680px){
+ body [data-testid=contact-enquiry]{padding:18px}
+ body [data-testid=package-title],body [data-testid=page-title]{font-size:33px}
+ body [data-testid=category-filters] button{font-size:12px;padding:9px 12px}
+ body .field{font-size:16px}
+ body .btn-sun,body .btn-outline{font-size:13px;padding-inline:12px}
+}
