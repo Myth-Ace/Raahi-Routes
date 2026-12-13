@@ -144,7 +144,7 @@ export async function handle(path,data,{email,ownerKey},env,{query,create,create
     const results=await Promise.allSettled([
       query(departures+' ORDER BY '+date+' LIMIT 300'),
       query('SELECT Id,Name,Status__c,Number_of_Travellers__c,Departure__r.Travel_Package__r.Name,Departure__r.'+date+' FROM Booking__c WHERE '+owner+' ORDER BY CreatedDate DESC LIMIT 200'),
-      query('SELECT Booking__c,CaseNumber,Status,Issue_Category__c FROM Case WHERE Booking__r.'+owner+' AND Portal_Request__c != NULL ORDER BY CreatedDate DESC LIMIT 500')
+      query('SELECT Booking__c,Portal_Request__c,CaseNumber,Status,Issue_Category__c FROM Case WHERE Booking__r.'+owner+' AND Portal_Request__c != NULL ORDER BY CreatedDate DESC LIMIT 500')
     ])
     const [ds,bs,cs]=await Promise.all(results.map(async (result,i)=>{
       if(result.status==='fulfilled'&&Array.isArray(result.value))return result.value
@@ -162,7 +162,7 @@ export async function handle(path,data,{email,ownerKey},env,{query,create,create
       departures:ds.filter(d=>d.Travel_Package__r?.Name).map(d=>({id:d.Id,title:d.Travel_Package__r.Name,price:d.Travel_Package__r.Base_Price__c,currency:d.Travel_Package__r.CurrencyIsoCode,date:d[date],seats:d[seats]})),
       bookings:bs.map(b=>({id:b.Id,ref:b.Name,status:b.Status__c,count:b.Number_of_Travellers__c,
         title:b.Departure__r?.Travel_Package__r?.Name||'Trip',date:b.Departure__r?.[date],
-        cases:cs.filter(c=>c.Booking__c===b.Id).map(c=>({ref:c.CaseNumber,status:c.Status,issue:c.Issue_Category__c}))}))}
+        cases:cs.filter(c=>c.Booking__c===b.Id).map(c=>({requestKey:c.Portal_Request__c,ref:c.CaseNumber,status:c.Status,issue:c.Issue_Category__c}))}))}
   }
   check(validId(data.id) && typeof data.key==='string' && /^[0-9a-f-]{36}$/.test(data.key))
   if(path==='/api/book'){

@@ -73,7 +73,15 @@ content.onsubmit=async event=>{
     await api(data.issue?'support':'book',data)
     form.remove()
     history.replaceState(null,'','/')
-    await refresh(false,data.issue?'Support case created. Track its status below.':'Request received. Your booking is pending confirmation.')
+    if(data.issue){
+      const saved='Support case created. Tracking is currently unavailable. Refresh My bookings later. Please do not submit again.'
+      try{
+        await refresh(false,'')
+        const ticket=state.bookings.find(b=>b.id===data.id)?.cases.find(c=>c.requestKey===data.key)
+        const msg=ticket?.ref?'Case #'+ticket.ref+' created. Status: '+ticket.status+'.':saved
+        notice.textContent=[msg,notice.textContent].filter(Boolean).join(' ')
+      }catch{notice.textContent=saved}
+    }else await refresh(false,'Request received. Your booking is pending confirmation.')
   }catch(e){notice.style.overflowWrap='anywhere';notice.textContent=e.message}
   finally{button.disabled=false;busy=false;notice.scrollIntoView()}
 }
