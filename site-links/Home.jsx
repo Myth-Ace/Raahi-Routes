@@ -82,7 +82,7 @@ function Journeys(){
      <strong>{inr(p.price)} <span>/ person</span><ArrowUpRight/></strong></div>
     </Link>
    })}</div>
-   <p className="rr-caption">Sample starting prices. Check your chosen departure for current availability and fares.</p>
+   <p className="rr-caption">Starting prices per person. Final fares depend on availability and travel dates.</p>
  </section>
 }
 export default function Home(){
@@ -97,7 +97,7 @@ export default function Home(){
      <button className="btn-sun" onClick={()=>openEnquiry()}>Plan my trip <ArrowUpRight size={18}/></button></div>
    </section>
    <section className="rr-shell rr-faq"><h2>Before you <em>go</em></h2>
-    <FaqList items={[{q:'How do I book a trip?',a:'Open your itinerary and choose Book this trip. Sign in, select a departure and request a booking. Your seats are held once the team confirms it.'},...PACKAGE_FAQS.slice(0,3)]}/>
+    <FaqList items={[{q:'How do I book a trip?',a:'Open your itinerary and choose Book this trip. Sign in, choose a group departure or preferred travel date and request a booking. Your seats are held once the team confirms it.'},...PACKAGE_FAQS.slice(0,3)]}/>
    </section>
    <section id="enquire" className="rr-shell rr-enquire"><div><div className="rr-kicker">Travel desk</div><h2>Talk to a <em>trip planner.</em></h2><p>Tell us what you have in mind and we’ll get back to you with a personalised quote.</p></div>
    <EnquiryForm idPrefix="home"/></section>
