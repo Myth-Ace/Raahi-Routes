@@ -52,18 +52,17 @@ with Path('src/index.css').open('a') as css:
         css.write('\n'+(here/filename).read_text())
 
 # The signed-in portal reads open group dates from Salesforce.
-replace(details, 'trip={pkg.name}', 'trip={pkg.slug}')
 source=details.read_text()
 start=source.index('<Block title="Departure dates"')
 end=source.index('</Block>',start)+len('</Block>')
 details.write_text(source[:start]+'''{pkg.group && <Block title="Group departure dates" id="package-departures">
             <p>Sign in to check open dates and remaining seats for this group tour.</p>
-            <AccountLink trip={pkg.slug} label="View group departures" />
+            <AccountLink trip={pkg.name} label="View group departures" />
           </Block>}'''+source[end:])
 replace(details,'Sample cancellation policy','Cancellation policy')
 cards=Path('src/components/ui.jsx')
 cards.write_text("import { AccountLink } from './AccountLink';\n"+cards.read_text())
-replace(cards,'Enquire Now</button>\n          </div>', 'Enquire Now</button>\n          </div>\n          <AccountLink trip={pkg.slug} label="Book now" />')
+replace(cards,'Enquire Now</button>\n          </div>', 'Enquire Now</button>\n          </div>\n          <AccountLink trip={pkg.name} label="Book now" />')
 for path in [details,cards]:
     replace(path,'<span className="badge-sample">Sample price</span>','')
 replace('src/pages/Listing.jsx',' · prices and dates shown are samples','')
