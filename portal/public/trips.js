@@ -2,6 +2,7 @@ export default [
   {
     "slug": "meghalaya-group-tour",
     "key": "meghalaya",
+    "group": true,
     "city": "Meghalaya",
     "region": "India",
     "type": "Group Tour",
@@ -29,6 +30,7 @@ export default [
   {
     "slug": "rajasthan-heritage-circuit",
     "key": "rajasthan",
+    "group": true,
     "city": "Rajasthan",
     "region": "India",
     "type": "Heritage",
@@ -56,6 +58,7 @@ export default [
   {
     "slug": "ladakh-bike-expedition",
     "key": "ladakh",
+    "group": true,
     "city": "Ladakh",
     "region": "India",
     "type": "Adventure",

@@ -18,7 +18,24 @@ for(const key of Object.keys(links)){
  if(key==='support')assert.match(content.innerHTML,/Working/)
 }
 location.hash='#book/meghalaya';route();assert.match(content.innerHTML,/24,900/)
-location.hash='#book/bali';route();assert.match(content.innerHTML,/No open departures/)
+for(const t of trips){
+ for(const v of [t.slug,t.name.replace('—','-'),t.key]){
+  location.hash='';location.search='?trip='+encodeURIComponent(v);route()
+  assert.ok(content.innerHTML.includes('value="'+t.key+'" selected'))
+  if(t!==trips[0]){
+   assert.ok(content.innerHTML.includes('id="dateRequest"'))
+   assert.equal(content.innerHTML.includes('type="date"'),!t.group)
+   assert.ok(!content.innerHTML.includes('24,900'))
+  }
+ }
+}
+state.departures.push({id:'dubai1',title:'Dubai City Break - 5 Days',price:25000,date:'2028-02-15',seats:3})
+render(true,'2028-02-15')
+assert.match(content.innerHTML,/value="dubai1"/)
+assert.ok(!content.innerHTML.includes('24,900'))
+render(true,'2028-02-16')
+assert.match(content.innerHTML,/Send booking request/)
+location.search=''
 location.hash='#find/goa';route();assert.equal(el('cards').innerHTML.match(/<article/g).length,1)
 console.log('Portal routing, profile, search, bookings, tickets and departure checks passed')
 `)

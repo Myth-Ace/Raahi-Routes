@@ -228,7 +228,7 @@ export default {
       if(!url.pathname.startsWith('/api/')){
         const asset=await env.ASSETS.fetch(req)
         const res=new Response(asset.body,asset)
-        res.headers.set('Content-Security-Policy',"default-src 'self'; img-src 'self' https://myth-ace.github.io https://lh3.googleusercontent.com; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://*.googleapis.com https://raahi-routes-travel-8a594.firebaseapp.com; frame-src https://raahi-routes-travel-8a594.firebaseapp.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        res.headers.set('Content-Security-Policy',"default-src 'self'; img-src 'self' https://myth-ace.github.io https://lh3.googleusercontent.com; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://*.googleapis.com https://raahi-routes-travel-8a594.firebaseapp.com; frame-src https://raahi-routes-travel-8a594.firebaseapp.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://webto.salesforce.com https://myth-ace.github.io")
         res.headers.set('Cache-Control','private, no-store')
         return res
       }

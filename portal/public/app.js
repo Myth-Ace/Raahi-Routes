@@ -51,7 +51,7 @@ const storage=()=> 'raahi:'+auth.currentUser.uid
 function prefs(){try{return JSON.parse(localStorage.getItem(storage()))||{}}catch{return {}}}
 function save(data){try{localStorage.setItem(storage(),JSON.stringify({...prefs(),...data}));return true}catch{info('Browser storage is unavailable. Please enable it to save changes.');return false}}
 function cards(items){
- return items.map(t=>'<article class="card"><img alt="" loading="lazy" src="'+photo(t)+'"><small>'+escape(t.type)+'</small><button data-save="'+t.key+'" aria-label="Save '+t.city+'" aria-pressed="'+(!!userReady&&!!prefs().saved?.includes(t.key))+'">'+icon('saved')+'</button><span class="duration">'+escape(t.name.match(/\d+ Days/i)?.[0])+'</span><h3>'+t.city+'</h3><p>'+escape(t.tag)+'</p><div class="row"><a href="'+site+'#/packages/'+t.slug+'">Itinerary <svg class="arrow" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a class="button" href="#book/'+t.key+'">Check dates</a></div></article>').join('')
+ return items.map(t=>'<article class="card"><img alt="" loading="lazy" src="'+photo(t)+'"><small>'+escape(t.type)+'</small><button data-save="'+t.key+'" aria-label="Save '+t.city+'" aria-pressed="'+(!!userReady&&!!prefs().saved?.includes(t.key))+'">'+icon('saved')+'</button><span class="duration">'+escape(t.name.match(/\d+ Days/i)?.[0])+'</span><h3>'+t.city+'</h3><p>'+escape(t.tag)+'</p><div class="row"><a href="'+site+'#/packages/'+t.slug+'">Itinerary <svg class="arrow" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a class="button" href="#book/'+t.key+'">Book now</a></div></article>').join('')
 }
 let pendingKey='',userReady=false,ready=false,filter='All trips',query='',page='',selected='',pending='',bucket='All'
 function discover(){
@@ -74,10 +74,15 @@ document.addEventListener('click',e=>{
  if(save({saved:[...saved]})){if(page==='saved')draw();else discover()}
 })
 document.onkeydown=e=>{if(e.key==='Escape')el('account').open=false}
+function resolveTrip(value){
+ const normalize=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]+/g,'')
+ const key=normalize(value)
+ return trips.find(t=>[t.key,t.slug,t.name].some(v=>normalize(v)===key))
+}
 function route(){
  const [dest,arg]=location.hash.slice(1).split('/')
  page=dest|| (location.search.includes('trip=')?'book':'explore')
- selected=trips.find(t=>t.key===arg)?.name||(!dest?new URLSearchParams(location.search).get('trip'):'')
+ selected=resolveTrip(arg)?.name||(!dest?new URLSearchParams(location.search).get('trip'):'')
  const home=['explore','find'].includes(page)
  for(const item of document.querySelectorAll?.('header nav a')||[]){
    if(item.hash==='#'+(home?'explore':page)) item.setAttribute('aria-current','page')
@@ -99,7 +104,7 @@ function route(){
    return
  }
  if(!ready){notice.textContent='Connecting…';return}
- if(!userReady){if(pendingKey)notice.textContent='Log in to save this trip.';if(page!=='login')pending=location.hash.slice(1)||'book';return}
+ if(!userReady){if(pendingKey)notice.textContent='Log in to save this trip.';if(page!=='login')pending=location.hash.slice(1)||(resolveTrip(selected)?'book/'+resolveTrip(selected).key:'book');return}
  if(!Object.hasOwn(links,page)){go('profile');return}
  draw()
 }
@@ -143,28 +148,56 @@ function draw(){
  content.insertAdjacentHTML('afterbegin',header)
 }
 route()
-function render(book=false){
+function render(book=false,preferred=""){
   const {departures,bookings,options}=state
   const trip=selected
   const issue=state.warnings?.find(s=>s.startsWith(book?'DEPARTURES_':'BOOKINGS_'))
-  if(issue){content.textContent='Unable to load this section. Refresh to retry.';return}
+  if(issue&&!book){content.textContent='Unable to load this section. Refresh to retry.';return}
   if(book){
-    if(!state.travelTypes?.length){content.textContent='Travel types are unavailable. Please contact support before booking.';return}
-    const list=departures.filter(d=>trip && d.title===trip)
-    const available=trip?list:departures
-    content.innerHTML=!available.length?'<article>No open departures for this selection. <a href="#book">See all departures</a> or <a href="https://myth-ace.github.io/Raahi-Routes/#/contact">contact us</a>.</article>':
-      '<form><h2>Request a booking</h2><p>We’ll confirm availability and the final fare before payment. A pending request does not reserve seats.</p>'+
-      (trip&&!list.length?'<p>No open dates for this package. Other trips are listed below.</p>':'')+
-      '<label>Trip and departure<select required name="id"><option value="">Choose a departure</option>'+
-      available.map(d=>'<option '+(d.price>=1?'':'disabled ')+'value="'+escape(d.id)+'">'+escape(d.title)+' · '+date(d.date)+' · '+d.seats+' seats left · '+(d.price>=1?escape(d.currency)+' '+Number(d.price).toLocaleString('en-IN')+' per person':'Price unavailable')+'</option>').join('')+
-      '</select></label><label>Travel type<select required name="travelType"><option value="">Choose a travel type</option>'+
-      state.travelTypes.map(t=>'<option value="'+escape(t.value)+'">'+escape(t.label)+'</option>').join('')+
-      '</select></label><label>Full name<input name="fullName" autocomplete="name" required maxlength="80"></label><label>Travellers<input name="count" type="number" min="1" required value="1"></label><button>Request booking</button></form>'
-    const select=content.querySelector('select')
-    if(select) select.onchange=()=>{content.querySelector('[name=count]').max=available.find(d=>d.id===select.value)?.seats||''}
+    const chosen=resolveTrip(trip)
+    const available=chosen?departures.filter(d=>resolveTrip(d.title)===chosen && d.price>=1 && (chosen.group||d.date?.slice(0,10)===preferred)):[]
+    const group=chosen?.group
+    const scheduled=available.length>0
+    const picker='<label>Trip and departure<select name="package" required><option value="">Choose a package</option>'+
+      trips.map(t=>'<option value="'+t.key+'"'+(chosen===t?' selected':'')+'>'+escape(t.name)+'</option>').join('')+'</select></label>'
+    const details='<label>Full name<input name="fullName" autocomplete="name" required maxlength="80" value="'+escape(auth.currentUser.displayName)+'"></label>'+
+      '<label>Travellers<input name="count" type="number" min="1" required value="1"></label>'
+    const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'})
+    const calendar=chosen&&!group?'<label>Preferred travel date<input type="date" name="preferred" min="'+today+'" value="'+escape(preferred)+'" required></label>':''
+    let fields=''
+    if(scheduled && state.travelTypes?.length){
+      fields='<p>Seats are reserved after confirmation.</p><label>'+(group?'Group departure':'Available departure')+
+        '<select required name="id">'+(available.length>1?'<option value="">Choose a departure</option>':'')+
+        available.map(d=>'<option value="'+escape(d.id)+'">'+date(d.date)+' · '+Number(d.seats)+' seats left · '+escape(d.currency)+' '+Number(d.price).toLocaleString('en-IN')+' per person</option>').join('')+
+        '</select></label><label>Travel type<select required name="travelType"><option value="">Choose a travel type</option>'+
+        state.travelTypes.map(t=>'<option value="'+escape(t.value)+'">'+escape(t.label)+'</option>').join('')+
+        '</select></label>'+details+'<button>Request booking</button>'
+    }else if(chosen){
+      fields='<p>'+(group?'Request the next group departure. ':'')+'Our team will email you to confirm dates and fares. This enquiry won’t reserve seats or appear in My Bookings.</p>'+
+        details+'<label>Email<input readonly name="email" value="'+escape(auth.currentUser.email)+'"></label>'+
+        '<input type="hidden" name="oid" value="00Dbm000014xzRF"><input type="hidden" name="lead_source" value="Web">'+
+        '<input type="hidden" name="retURL" value="'+site+'#/thank-you"><input type="hidden" name="company" value="Individual Traveller">'+
+        '<input type="hidden" name="00Nbm00004Eukdx" value="'+escape(chosen.name)+'">'+
+        '<input type="hidden" name="last_name"><input type="hidden" name="description"><button>Send booking request</button>'
+    }
+    const lead=chosen && !(scheduled && state.travelTypes?.length)
+    content.innerHTML='<form '+(lead?'id="dateRequest" method="POST" action="https://webto.salesforce.com/servlet/servlet.WebToLead?encoding=UTF-8&amp;orgId=00Dbm000014xzRF"':'')+'><h2>Request a booking</h2>'+picker+calendar+fields+'</form>'
+    const calendarNode=content.querySelector('[name=preferred]')
+    if(calendarNode)calendarNode.onchange=()=>{
+      const matches=departures.some(d=>resolveTrip(d.title)===chosen && d.price>=1 && d.date?.slice(0,10)===calendarNode.value)
+      if(!matches&&!scheduled)return
+      const previous=calendarNode.form.elements
+      const heading=content.firstElementChild
+      render(true,calendarNode.value)
+      content.prepend(heading)
+      for(const key of ['fullName','count'])content.querySelector('[name='+key+']').value=previous[key].value
+    }
+    const pickerNode=content.querySelector('[name=package]')
+    if(pickerNode)pickerNode.onchange=()=>go(pickerNode.value?'book/'+pickerNode.value:'book')
+    const select=content.querySelector('[name=id]')
     if(select){
-      if(available.length===1&&available[0].price>=1){select.value=available[0].id;select.onchange()}
-      content.querySelector('[name=fullName]').value=auth.currentUser.displayName||''
+      select.onchange=()=>{content.querySelector('[name=count]').max=available.find(d=>d.id===select.value)?.seats||''}
+      select.onchange()
     }
     return
   }
@@ -184,6 +217,14 @@ async function refresh(book,message){
   notice.textContent=[message,notice.textContent].filter(Boolean).join(' ')
 }
 content.onsubmit=async event=>{
+  if(event.target.id==='dateRequest'){
+    const f=event.target.elements
+    const trip=resolveTrip(f.namedItem('package').value)
+    if(!trip||!f.fullName.value.trim()||busy){event.preventDefault();return info('Please check your package and name.')}
+    f.last_name.value=f.fullName.value.trim()
+    f.description.value='Booking request | '+trip.name+' | '+f.count.value+' travellers | '+(f.preferred?.value||'Next group departure')
+    return
+  }
   event.preventDefault()
   if(busy)return
   if(event.target.id==='edit'){
@@ -199,6 +240,8 @@ content.onsubmit=async event=>{
   const form=event.target,button=form.querySelector('button')
   button.disabled=true
   const data=Object.fromEntries(new FormData(form))
+  delete data.preferred
+  delete data.package
   data.key=form.dataset.key ||= crypto.randomUUID()
   if(data.count)data.count=Number(data.count)
   try{
