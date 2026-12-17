@@ -1,0 +1,13 @@
+name = "raahi-routes"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+preview_urls = false
+[build]
+command = "node --check worker.mjs && node --input-type=module --check < public/app.js && node test.mjs"
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+[vars]
+DATE_FIELD = "Start_Date__c"
+SEATS_FIELD = "Available_Seats__c"

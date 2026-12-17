@@ -1,0 +1,1 @@
+export const config={projectId:'raahi-routes-travel-8a594',authDomain:'raahi-routes-travel-8a594.firebaseapp.com',appId:'1:512950740551:web:125335fb93a0b9f8c8b362',apiKey:'AIzaSyD2R1qU7sffRrKLJj90Qhq1Wl5uSqtEnuU'}

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0d0e"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap"><title>Raahi Routes · Explore trips</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><div class="wrap row">
+<a href="#explore" class="logo"><svg width="42" height="42" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+    <circle cx="22" cy="22" r="20" fill="#cbfa70"/>
+    <path d="M9 30 19 11l5 9 4-6 8 16H9Z" fill="#0a1110"/>
+    <path d="M15 32c3-6 14-5 6-10 14 4 2 7 1 10" fill="#cbfa70"/>
+    <circle cx="27" cy="10.5" r="2.1" fill="#0a1110"/>
+  </svg><span>Raahi<span>Routes</span></span></a>
+<nav><a href="#explore">Explore</a><a href="#book">Book a trip</a><a href="#bookings">My bookings</a><a href="#support">Help centre</a></nav>
+<a class="button" id="signin" href="#login">Log in</a>
+<details id="account" hidden><summary id="avatar" aria-label="Account menu"></summary>
+<div id="drop"><a href="#profile">My Profile</a><a href="#bookings">My Bookings</a><a href="#support">Support &amp; FAQs</a><button id="logout">Log out</button></div></details>
+</div></header>
+<main>
+<div id="explore">
+<section class="hero"><div class="wrap">
+<small>The travel collection</small>
+<h1>Where to <em>next?</em></h1>
+<p>From the backwaters of Kerala to the passes of Ladakh.</p>
+<form id="search"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Search destinations" placeholder="Search destinations or trips" maxlength="80"><button>Search <svg class="arrow" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></button></form>
+<div class="quick">Popular <a href="#find/Meghalaya">Meghalaya</a><a href="#find/Bali">Bali</a><a href="#find/Ladakh">Ladakh</a></div>
+</div></section>
+<section id="routes" class="wrap"><small>THE TRIP EDIT</small><h2>Find your kind of <em>escape.</em></h2>
+<div id="query" hidden></div><div class="tabs" id="filters"></div><div id="cards"></div></section></div>
+<div class="wrap"><p role="status" id="notice"></p>
+<section id="authpanel" hidden>
+<div class="scenic"><small>TRAVELLER ACCESS</small><h2>Your trips,<br><em>in one place.</em></h2></div>
+<form id="login" method="post"><h2>Welcome to Raahi</h2>
+<button type="button" id="google"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.99.66-2.25 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.84 14.11A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.44.34-2.11V7.05H2.18a11 11 0 0 0 0 9.9Z"/><path fill="#EA4335" d="M12 5.36c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.6 10.6 0 0 0 12 1a11 11 0 0 0-9.82 6.05l3.66 2.84C6.71 7.29 9.14 5.36 12 5.36Z"/></svg>Continue with Google</button>
+<p>Or use your email</p>
+<label>Email<input required type="email" autocomplete="email" id="address"></label>
+<label>Password<input required type="password" minlength="6" autocomplete="current-password" id="password"></label>
+<div class="row"><button>Sign in</button><button class="light" name="signup">Create account</button></div><button type="button" id="reset">Forgot password?</button>
+</form></section>
+<div id="workspace" hidden><aside id="sidebar"></aside><section id="panel"><div id="content"></div></section></div>
+</div></main>
+<footer class="wrap row"><a href="https://myth-ace.github.io/Raahi-Routes/">Raahi Routes <svg class="arrow" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="https://myth-ace.github.io/Raahi-Routes/#/contact">Contact us</a><a href="https://myth-ace.github.io/Raahi-Routes/#/privacy-policy">Privacy</a></footer>
+<script src="/app.js" type="module"></script></body></html>
