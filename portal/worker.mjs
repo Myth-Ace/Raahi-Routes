@@ -120,6 +120,10 @@ export async function salesforce(env) {
     return result.json().catch(()=>unavailable('API_FORMAT'))
   }
   return {query: async q=>(await call('query?q='+encodeURIComponent(q))).records,create:(type,data)=>call('sobjects/'+type,data),
+    caseChoices:async id=>{
+      const meta=await call('ui-api/object-info/Case/picklist-values/'+id+'/Issue_Category__c')
+      return meta.values
+    },
     canLinkContact:async()=> (await call("sobjects/Case/describe")).fields.some(f=>f.name==="ContactId" && f.createable),
     getTypes:async()=>{
       const meta=await call('sobjects/Booking__c/describe')
@@ -134,7 +138,7 @@ export async function salesforce(env) {
       {method:'POST',url:'/services/data/v64.0/sobjects/Booking__c',referenceId:'booking',body:{...booking,Contact__c:'@{customer.id}'}}
     ]})}
 }
-export async function handle(path,data,{email,ownerKey},env,{query,create,createPair,getTypes,canLinkContact}){
+export async function handle(path,data,{email,ownerKey},env,{query,create,createPair,getTypes,canLinkContact,caseChoices}){
   const date=env.DATE_FIELD?.trim()||'Start_Date__c',seats=env.SEATS_FIELD?.trim()||'Available_Seats__c'
   if(![date,seats].every(k=>/^[A-Za-z][A-Za-z0-9_]*__c$/.test(k)))unavailable('FIELD_CONFIG')
   check(/^[a-f0-9]{64}$/.test(ownerKey),403)
@@ -213,11 +217,34 @@ export async function handle(path,data,{email,ownerKey},env,{query,create,create
   check(group && typeof data.details==='string' && data.details.trim() && data.details.length<=4000)
   const [booking]=await query("SELECT Id,Contact__c FROM Booking__c WHERE "+owner+" AND Id = '"+data.id+"' LIMIT 1")
   check(booking,404)
-  const [type]=await query("SELECT Id FROM RecordType WHERE SobjectType='Case' AND IsActive=TRUE AND DeveloperName='"+group+"' LIMIT 1")
+  let [type]=await query("SELECT Id FROM RecordType WHERE SobjectType='Case' AND IsActive=TRUE AND DeveloperName='"+group+"' LIMIT 1")
   if(!type) unavailable('CASE_TYPE')
+  let value=data.issue
+  if(caseChoices){
+    const normalize=s=>String(s||'').toLowerCase().replace(/[ _-]+/g,'').replace(/^transportationissue$/,'transportissue')
+    const matches=async record=>{
+      const choices=await caseChoices(record.Id).catch(()=>null)
+      if(!Array.isArray(choices))return null
+      return choices.filter(c=>c.value && [c.label,c.value].some(s=>normalize(s)===normalize(data.issue)))
+        .map(c=>({record,value:c.value}))
+    }
+    let found=await matches(type)
+    // If UI API is unavailable, retain the existing mapping and Salesforce validation.
+    if(found){
+      if(!found.length){
+        const others=Object.keys(categories).filter(k=>k!==group)
+        const records=await query("SELECT Id FROM RecordType WHERE SobjectType='Case' AND IsActive=TRUE AND DeveloperName IN ('"+others.join("','")+"')")
+        const results=await Promise.all(records.map(matches))
+        if(results.every(Array.isArray))found=results.flat()
+      }
+      if(found.length!==1)throw reply({issues:[data.issue+' is unavailable or ambiguous. Check Case record types and Issue Category in Salesforce.']},400)
+      type=found[0].record
+      value=found[0].value
+    }
+  }
   const link=validId(booking.Contact__c) && await canLinkContact().catch(()=>false)
   await create('Case',{Booking__c:booking.Id,...(link?{ContactId:booking.Contact__c}:{}),RecordTypeId:type.Id,Origin:'Web',Status:'New',SuppliedEmail:email,
-    Subject:data.issue+' — traveller portal',Issue_Category__c:data.issue,Description:data.details.trim(),Portal_Request__c:data.key})
+    Subject:data.issue+' — traveller portal',Issue_Category__c:value,Description:data.details.trim(),Portal_Request__c:data.key})
   return {ok:true}
 }
 export default {
