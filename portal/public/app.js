@@ -100,6 +100,7 @@ function route(){
    filter='All trips'
    el('search').elements[0].value=query
    discover()
+   if(page==='explore'&&arg==='enquiry-sent')notice.textContent='Thank you for your enquiry. Our team will follow up by email. This request does not reserve seats or appear in My Bookings.'
    if(page==='find')el('routes').scrollIntoView()
    return
  }
@@ -176,7 +177,7 @@ function render(book=false,preferred=""){
       fields='<p>'+(group?'Request the next group departure. ':'')+'Our team will email you to confirm dates and fares. This enquiry won’t reserve seats or appear in My Bookings.</p>'+
         details+'<label>Email<input readonly name="email" value="'+escape(auth.currentUser.email)+'"></label>'+
         '<input type="hidden" name="oid" value="00Dbm000014xzRF"><input type="hidden" name="lead_source" value="Web">'+
-        '<input type="hidden" name="retURL" value="'+site+'#/thank-you"><input type="hidden" name="company" value="Individual Traveller">'+
+        '<input type="hidden" name="retURL" value="'+escape(location.origin)+'/#explore/enquiry-sent"><input type="hidden" name="company" value="Individual Traveller">'+
         '<input type="hidden" name="00Nbm00004Eukdx" value="'+escape(chosen.name)+'">'+
         '<input type="hidden" name="last_name"><input type="hidden" name="description"><button>Send booking request</button>'
     }
