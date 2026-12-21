@@ -1,41 +1,57 @@
-import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {existsSync} from 'node:fs'
 import trips from './public/trips.js'
-const source=readFileSync('public/app.js','utf8')
-const nodes={},document={getElementById:id=>nodes[id]??={children:[],elements:{style:{},0:{}},querySelector:()=>null,insertAdjacentHTML(){},scrollIntoView(){}},addEventListener(){}}
-const window={scrollTo(){}},location={hash:'',search:''},localStorage={getItem(){}}
-const auth={currentUser:{displayName:'Test <user>',email:'test@example.com',uid:'user'}}
-eval(source.slice(source.indexOf('const el='),source.indexOf('attempt(async()=>{await setPersistence'))+`
-assert.equal(el('cards').innerHTML.match(/<article/g).length,10)
-ready=true
-location.hash='#bookings';route();assert.equal(el('authpanel').hidden,false)
-userReady=true
-state={departures:[{title:trips[0].name,price:24900}],travelTypes:[{label:'Domestic',value:'Domestic'}],options:['Refund'],bookings:[{title:trips[0].name,ref:'BKG-0015',count:1,cases:[{ref:'123',status:'Working'}]}]}
-for(const key of Object.keys(links)){
- location.hash='#'+key;route()
- if(key==='profile')assert.match(content.innerHTML,/&lt;user&gt;/)
- if(key==='bookings')assert.match(el('results').innerHTML,/Working/)
- if(key==='support')assert.match(content.innerHTML,/Working/)
+import {find,photo,collection,hero,peek,days,next} from './public/explore.js'
+import {tripView,availability,updateTotal,enquiry,prepareLead,dashboard,personal,help} from './public/views.js'
+const user={displayName:'Test <traveller>',email:'test@example.org'}
+const state={
+ departures:[{id:'d1',title:trips[0].name,price:24900,seats:3,date:'2099-02-15',currency:'INR'}],
+ travelTypes:[{label:'Domestic',value:'Domestic'}],warnings:[],options:['Transportation Issue','Refund Request'],
+ bookings:[{ref:'BKG-001',title:trips[0].name,count:2,status:'Pending',id:'b1',date:'2099-02-15',cases:[{ref:'00010',issue:'Booking Cancellation',status:'Working'}]}]
 }
-location.hash='#book/meghalaya';route();assert.match(content.innerHTML,/24,900/)
+const ctx={user,state,saved:['bali','meghalaya'],style:'Beach',ready:true}
+const list=q=>collection(new URLSearchParams(q),ctx.saved,state,false)
+assert.equal(list('').match(/class="card"/g).length,10)
+assert.equal(list('style=Group+Tour').match(/class="card"/g).length,3)
+assert.match(list('q=Bali&days=1'),/1 trip for/)
+assert.match(list('q=Bali&days=2'),/Try a wider search/)
+assert.equal(list('available=1').match(/class="card"/g).length,1)
+assert.doesNotMatch(list('q=%3Cscript%3E'),/<script>/)
+assert.equal(next(3,1),0)
+for(let n=0;n<4;n++){
+ const s=hero(n)
+ for(const [,day] of s.matchAll(/data-stop="(\d+)"/g))assert.match(peek(n,+day),/See this day/)
+}
+for(const p of Object.keys(personal)){
+ const view=dashboard(p,ctx,'All')
+ assert.doesNotMatch(view,/<traveller>/)
+ if(p==='saved')assert.match(view,/Compare saved trips/)
+ if(['bookings','support'].includes(p))assert.match(view,/Working/)
+}
+assert.match(dashboard('bookings',ctx,'All'),/Transportation Issue/)
+assert.match(dashboard('bookings',ctx,'Cancelled'),/No bookings/)
+assert.match(help(),/Track a case/)
 for(const t of trips){
- for(const v of [t.slug,t.name.replace('—','-'),t.key]){
-  location.hash='';location.search='?trip='+encodeURIComponent(v);route()
-  assert.ok(content.innerHTML.includes('value="'+t.key+'" selected'))
-  if(t!==trips[0]){
-   assert.ok(content.innerHTML.includes('id="dateRequest"'))
-   assert.equal(content.innerHTML.includes('type="date"'),!t.group)
-   assert.ok(!content.innerHTML.includes('24,900'))
-  }
+ for(const value of [t.slug,t.name.replace('—','-'),t.key])assert.equal(find(value),t)
+ assert.ok(existsSync('public'+photo(t)))
+ assert.ok(t.name.toLowerCase().includes(days(t)))
+ assert.equal(tripView(t,1,[]).match(/<details/g).length,t.days.length)
+ assert.match(availability(t,{ready:true}),/Sign in to check/)
+ if(t===trips[0])assert.match(availability(t,ctx),/Request booking/)
+ else assert.doesNotMatch(availability(t,ctx),/Request booking/)
+ for(const host of ['raahiroutes.app','www.raahiroutes.app']){
+   globalThis.location={origin:'https://'+host}
+   const html=enquiry(t,user)
+   assert.ok(html.includes(location.origin+'/#thanks'))
+   assert.match(html,/webto.salesforce.com/)
  }
+ const elements={destination:{value:t.key},fullName:{value:'Test Name'},count:{value:'3'},preferred:{value:'2099-02-15'},notes:{value:'Window seat'},description:{},last_name:{},pkg:{},namedItem:k=>k==='00Nbm00004Eukdx'?elements.pkg:null}
+ assert.ok(prepareLead({elements}))
+ assert.equal(elements.pkg.value,t.name)
+ assert.match(elements.description.value,/3 travellers/)
 }
-state.departures.push({id:'dubai1',title:'Dubai City Break - 5 Days',price:25000,date:'2028-02-15',seats:3})
-render(true,'2028-02-15')
-assert.match(content.innerHTML,/value="dubai1"/)
-assert.ok(!content.innerHTML.includes('24,900'))
-render(true,'2028-02-16')
-assert.match(content.innerHTML,/Send booking request/)
-location.search=''
-location.hash='#find/goa';route();assert.equal(el('cards').innerHTML.match(/<article/g).length,1)
-console.log('Portal routing, profile, search, bookings, tickets and departure checks passed')
-`)
+const total={},count={value:2,validity:{valid:true}}
+updateTotal({elements:{recordId:{value:'d1'},count},querySelector:()=>total},state)
+assert.match(total.textContent,/49,800/)
+assert.equal(count.max,3)
+console.log('Search, route stops, all itineraries, account panels, leads and fare checks passed')
