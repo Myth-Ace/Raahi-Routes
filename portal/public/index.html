@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raahi Routes · Trips across India, Bali and Dubai</title>
+<meta name="description" content="Explore ten trips across India, Bali and Dubai. Compare daily itineraries, request a custom quote or check available departures with Raahi Routes.">
+<meta name="theme-color" content="#103c32">
+<meta property="og:title" content="Raahi Routes · Explore your next trip">
+<meta property="og:description" content="Discover routes, compare itineraries and plan your departure.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://raahiroutes.app/photos/dal.webp">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/mark.svg">
+<link rel="preload" as="font" type="font/ttf" href="/manrope.ttf" crossorigin>
+<link rel="preload" as="image" href="/photos/dal.webp">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header id="top">
+<a class="brand" href="#explore"><img alt="" src="/mark.svg" width="40" height="36">Raahi Routes</a>
+<nav id="desktop" aria-label="Main"></nav>
+<div id="account"></div>
+<button id="toggle" class="circle" aria-controls="mobile" aria-label="Menu" aria-expanded="false"><span></span><span></span></button>
+</header>
+<nav id="mobile" aria-label="Mobile" hidden></nav>
+<main tabindex="-1" id="main">
+<div id="notice" role="status"></div>
+<div id="screen"><h1 class="wrap">Explore Raahi Routes</h1><noscript>Please enable JavaScript to browse trips and manage bookings.</noscript></div>
+</main>
+<footer><div class="wrap row">
+<a class="brand" href="#explore"><img alt="" width="36" height="32" src="/mark.svg">Raahi Routes</a>
+<a href="#help">Help centre</a><a href="#enquire">Plan a trip</a><a href="mailto:raahiroutes.myth@gmail.com">Contact us</a>
+<a href="#privacy">Privacy</a><a href="#terms">Booking terms</a></div></footer>
+<template id="sign">
+<section class="auth wrap">
+<img src="/photos/bali.webp" alt="Lakeside temple in Bali">
+<form id="login" method="post">
+<h1>Welcome to Raahi</h1>
+<p id="goal">Sign in to see departures and manage your trips.</p>
+<button class="secondary" type="button" id="google"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.99.66-2.25 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.84 14.11A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.44.34-2.11V7.05H2.18a11 11 0 0 0 0 9.9Z"/><path fill="#EA4335" d="M12 5.36c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.6 10.6 0 0 0 12 1a11 11 0 0 0-9.82 6.05l3.66 2.84C6.71 7.29 9.14 5.36 12 5.36Z"/></svg> Continue with Google</button>
+<div class="line">Or use email</div>
+<label>Email<input required type="email" autocomplete="email" id="address"></label>
+<label>Password<input required type="password" minlength="6" autocomplete="current-password" id="password"></label>
+<button id="signAction">Sign in</button>
+<div class="row"><button type="button" class="text" id="signup">Create account</button>
+<button type="button" class="text" id="reset">Forgot password?</button></div>
+</form></section></template>
+</body></html>
